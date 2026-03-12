@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hunger Circuit Sandbox</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --panel-2: #1a2340;
+      --text: #e9eefb;
+      --muted: #9fb0d9;
+      --line: #344166;
+      --good: #68d391;
+      --warn: #f6ad55;
+      --hot: #fc8181;
+      --cool: #63b3ed;
+      --shadow: 0 12px 30px rgba(0,0,0,0.28);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg, #0b1020 0%, #0f1730 100%);
+      color: var(--text);
+    }
+
+    .wrap {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .hero, .panel {
+      background: rgba(19, 26, 46, 0.95);
+      border: 1px solid rgba(255,255,255,0.06);
+      box-shadow: var(--shadow);
+      border-radius: 20px;
+    }
+
+    .hero {
+      padding: 22px 24px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 2rem;
+      line-height: 1.15;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 1.15rem;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 360px 1fr 320px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .controls {
+      display: grid;
+      gap: 16px;
+    }
+
+    .control {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+      background: var(--panel-2);
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .control-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.96rem;
+      font-weight: 600;
+    }
+
+    .control small {
+      color: var(--muted);
+      display: block;
+      line-height: 1.35;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #8aa4ff;
+      cursor: pointer;
+    }
+
+    .value-pill {
+      min-width: 48px;
+      text-align: center;
+      border-radius: 999px;
+      padding: 4px 10px;
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      font-size: 0.86rem;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 14px;
+      background: #2c3c6b;
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    button:hover { transform: translateY(-1px); background: #38508f; }
+    button.secondary { background: #1e2847; }
+
+    .circuit {
+      display: grid;
+      gap: 16px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .diagram {
+      position: relative;
+      min-height: 620px;
+      background:
+        radial-gradient(circle at 50% 12%, rgba(99,179,237,0.08), transparent 30%),
+        radial-gradient(circle at 50% 82%, rgba(252,129,129,0.08), transparent 30%),
+        var(--panel-2);
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.05);
+      overflow: hidden;
+    }
+
+    .node {
+      position: absolute;
+      width: 170px;
+      min-height: 170px;
+      padding: 18px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      box-shadow: inset 0 0 25px rgba(255,255,255,0.03), 0 10px 24px rgba(0,0,0,0.24);
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .node:hover { transform: scale(1.02); }
+    .node h3 { margin: 0 0 6px; font-size: 1rem; }
+    .node .sub { color: var(--muted); font-size: 0.82rem; line-height: 1.3; }
+    .node .score { margin-top: 10px; font-size: 1.6rem; font-weight: 800; }
+    .node.low { background: rgba(99,179,237,0.14); border-color: rgba(99,179,237,0.45); }
+    .node.mid { background: rgba(246,173,85,0.14); border-color: rgba(246,173,85,0.48); }
+    .node.high { background: rgba(252,129,129,0.16); border-color: rgba(252,129,129,0.5); }
+
+    #node-hunger { top: 70px; left: 70px; }
+    #node-satiety { top: 70px; right: 70px; }
+    #node-pvn { top: 250px; left: 50%; transform: translateX(-50%); }
+    #node-lh { bottom: 60px; left: 50%; transform: translateX(-50%); }
+    #node-pvn:hover, #node-lh:hover { transform: translateX(-50%) scale(1.02); }
+
+    .arrow {
+      position: absolute;
+      background: rgba(255,255,255,0.16);
+      transform-origin: left center;
+      height: 6px;
+      border-radius: 999px;
+      overflow: visible;
+    }
+
+    .arrow::after {
+      content: "";
+      position: absolute;
+      right: -2px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 0;
+      height: 0;
+      border-left: 12px solid currentColor;
+      border-top: 8px solid transparent;
+      border-bottom: 8px solid transparent;
+      color: inherit;
+    }
+
+    .arrow.excite { color: var(--good); background: rgba(104,211,145,0.5); }
+    .arrow.inhibit { color: var(--hot); background: rgba(252,129,129,0.5); }
+
+    .label {
+      position: absolute;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: rgba(11,16,32,0.85);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.08);
+      white-space: nowrap;
+    }
+
+    .summary {
+      display: grid;
+      gap: 14px;
+    }
+
+    .meter {
+      padding: 14px;
+      background: var(--panel-2);
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      margin-bottom: 8px;
+    }
+
+    .meter-title { font-weight: 700; }
+    .meter-value { font-size: 1.3rem; font-weight: 800; }
+
+    .bar {
+      width: 100%;
+      height: 14px;
+      background: rgba(255,255,255,0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .fill.hunger { background: linear-gradient(90deg, #63b3ed, #fc8181); }
+    .fill.meal { background: linear-gradient(90deg, #68d391, #f6ad55); }
+
+    .explain {
+      padding: 14px;
+      background: var(--panel-2);
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.05);
+      line-height: 1.55;
+      color: var(--text);
+    }
+
+    .small {
+      font-size: 0.86rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .formula {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.04);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.83rem;
+      color: #d9e3ff;
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 1120px) {
+      .grid { grid-template-columns: 1fr; }
+      .diagram { min-height: 700px; }
+    }
+
+    @media (max-width: 720px) {
+      .wrap { padding: 14px; }
+      .hero, .panel { border-radius: 16px; }
+      .diagram { min-height: 760px; }
+      .node { width: 145px; min-height: 145px; padding: 14px; }
+      #node-hunger { top: 60px; left: 20px; }
+      #node-satiety { top: 60px; right: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>Hunger Circuit Sandbox</h1>
+      <p>
+        A simplified teaching model of hunger regulation. Adjust peripheral signals, watch arcuate neurons change,
+        then trace how they influence the PVN and lateral hypothalamus. This is designed as a conceptual demo rather
+        than a biological simulation.
+      </p>
+      <div class="preset-row">
+        <button data-preset="fasted">Overnight Fast</button>
+        <button data-preset="meal">After Big Meal</button>
+        <button data-preset="sleep">Sleep Deprived</button>
+        <button data-preset="glp1">On GLP-1 Agonist</button>
+        <button data-preset="resistance">Leptin Resistance</button>
+        <button class="secondary" id="resetBtn">Reset</button>
+      </div>
+    </section>
+
+    <section class="grid">
+      <aside class="panel controls">
+        <div>
+          <h2>Signals</h2>
+          <p class="small">Raise or lower each input. The sandbox converts them into hunger-sensitive and satiety-sensitive arcuate activity using transparent rules.</p>
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <span>Ghrelin</span>
+            <span class="value-pill" id="ghrelinVal">50</span>
+          </div>
+          <small>Short-term hunger signal when the stomach is empty.</small>
+          <input id="ghrelin" type="range" min="0" max="100" value="50" />
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <span>Leptin</span>
+            <span class="value-pill" id="leptinVal">50</span>
+          </div>
+          <small>Longer-term energy storage signal from fat cells.</small>
+          <input id="leptin" type="range" min="0" max="100" value="50" />
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <span>CCK</span>
+            <span class="value-pill" id="cckVal">50</span>
+          </div>
+          <small>Short-term satiety signal tied to the duodenum and meal ending.</small>
+          <input id="cck" type="range" min="0" max="100" value="50" />
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <span>GLP-1 tone</span>
+            <span class="value-pill" id="glp1Val">50</span>
+          </div>
+          <small>Satiety-supporting gut-to-brain signal, amplified by GLP-1 agonists.</small>
+          <input id="glp1" type="range" min="0" max="100" value="50" />
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <span>Insulin / glucose satiety</span>
+            <span class="value-pill" id="insulinVal">50</span>
+          </div>
+          <small>Tracks fuel availability in this simplified model.</small>
+          <input id="insulin" type="range" min="0" max="100" value="50" />
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <span>Taste / oral cues</span>
+            <span class="value-pill" id="tasteVal">30</span>
+          </div>
+          <small>Helps start and motivate eating; here it boosts hunger drive.</small>
+          <input id="taste" type="range" min="0" max="100" value="30" />
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <span>Leptin sensitivity</span>
+            <span class="value-pill" id="sensitivityVal">100%</span>
+          </div>
+          <small>Use this to model leptin resistance without changing leptin concentration.</small>
+          <input id="sensitivity" type="range" min="0" max="100" value="100" />
+        </div>
+      </aside>
+
+      <main class="panel circuit">
+        <div>
+          <h2>Network</h2>
+          <div class="legend">
+            <span><i class="dot" style="background: var(--good)"></i> excitatory influence</span>
+            <span><i class="dot" style="background: var(--hot)"></i> inhibitory influence</span>
+            <span><i class="dot" style="background: var(--cool)"></i> low activity</span>
+            <span><i class="dot" style="background: var(--warn)"></i> moderate activity</span>
+            <span><i class="dot" style="background: var(--hot)"></i> high activity</span>
+          </div>
+        </div>
+
+        <div class="diagram" id="diagram">
+          <div class="node" id="node-hunger">
+            <h3>Arcuate Hunger</h3>
+            <div class="sub">AgRP / NPY</div>
+            <div class="score" id="hungerNodeScore">0</div>
+          </div>
+
+          <div class="node" id="node-satiety">
+            <h3>Arcuate Satiety</h3>
+            <div class="sub">POMC / CART</div>
+            <div class="score" id="satietyNodeScore">0</div>
+          </div>
+
+          <div class="node" id="node-pvn">
+            <h3>PVN</h3>
+            <div class="sub">Inhibits LH</div>
+            <div class="score" id="pvnScore">0</div>
+          </div>
+
+          <div class="node" id="node-lh">
+            <h3>Lateral Hypothalamus</h3>
+            <div class="sub">Drives feeding output</div>
+            <div class="score" id="lhScore">0</div>
+          </div>
+
+          <div class="arrow inhibit" id="arrow-hunger-pvn"></div>
+          <div class="label" id="label-hunger-pvn">inhibits PVN</div>
+
+          <div class="arrow excite" id="arrow-satiety-pvn"></div>
+          <div class="label" id="label-satiety-pvn">excites PVN</div>
+
+          <div class="arrow inhibit" id="arrow-pvn-lh"></div>
+          <div class="label" id="label-pvn-lh">PVN inhibits LH</div>
+        </div>
+      </main>
+
+      <aside class="panel summary">
+        <div>
+          <h2>Predicted Outputs</h2>
+          <p class="small">These readouts summarize the teaching model: hunger signals suppress the PVN, which disinhibits the LH and raises feeding drive.</p>
+        </div>
+
+        <div class="meter">
+          <div class="meter-head">
+            <div class="meter-title">Predicted hunger</div>
+            <div class="meter-value" id="hungerValue">0 / 10</div>
+          </div>
+          <div class="bar"><div class="fill hunger" id="hungerFill"></div></div>
+          <div class="small" id="hungerLabel">Low</div>
+        </div>
+
+        <div class="meter">
+          <div class="meter-head">
+            <div class="meter-title">Predicted meal size</div>
+            <div class="meter-value" id="mealValue">Small</div>
+          </div>
+          <div class="bar"><div class="fill meal" id="mealFill"></div></div>
+          <div class="small" id="mealLabel">Weak feeding output</div>
+        </div>
+
+        <div class="explain" id="explainBox"></div>
+
+        <div class="formula" id="formulaBox"></div>
+      </aside>
+    </section>
+  </div>
+
+  <script>
+    const ids = ["ghrelin", "leptin", "cck", "glp1", "insulin", "taste", "sensitivity"];
+    const sliders = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
+
+    const valueLabels = {
+      ghrelin: document.getElementById("ghrelinVal"),
+      leptin: document.getElementById("leptinVal"),
+      cck: document.getElementById("cckVal"),
+      glp1: document.getElementById("glp1Val"),
+      insulin: document.getElementById("insulinVal"),
+      taste: document.getElementById("tasteVal"),
+      sensitivity: document.getElementById("sensitivityVal"),
+    };
+
+    const presets = {
+      fasted: { ghrelin: 88, leptin: 35, cck: 12, glp1: 18, insulin: 22, taste: 55, sensitivity: 100 },
+      meal: { ghrelin: 15, leptin: 58, cck: 82, glp1: 76, insulin: 74, taste: 35, sensitivity: 100 },
+      sleep: { ghrelin: 72, leptin: 35, cck: 45, glp1: 45, insulin: 48, taste: 40, sensitivity: 100 },
+      glp1: { ghrelin: 30, leptin: 50, cck: 60, glp1: 92, insulin: 65, taste: 25, sensitivity: 100 },
+      resistance: { ghrelin: 48, leptin: 82, cck: 52, glp1: 50, insulin: 52, taste: 35, sensitivity: 28 },
+      reset: { ghrelin: 50, leptin: 50, cck: 50, glp1: 50, insulin: 50, taste: 30, sensitivity: 100 },
+    };
+
+    function clamp(n, min, max) {
+      return Math.max(min, Math.min(max, n));
+    }
+
+    function toPercent(n) {
+      return Math.round(clamp(n, 0, 100));
+    }
+
+    function nodeClass(value) {
+      if (value < 34) return "low";
+      if (value < 67) return "mid";
+      return "high";
+    }
+
+    function descriptor010(v) {
+      if (v < 2) return "Very low";
+      if (v < 4) return "Low";
+      if (v < 6) return "Moderate";
+      if (v < 8) return "High";
+      return "Very high";
+    }
+
+    function mealDescriptor(v) {
+      if (v < 3) return ["Small", "Weak feeding output"];
+      if (v < 6) return ["Medium", "Mixed hunger and satiety pressure"];
+      if (v < 8) return ["Large", "Strong LH-driven feeding output"];
+      return ["Very large", "PVN restraint is weak and LH output is high"];
+    }
+
+    function sentenceParts(values) {
+      const { ghrelin, leptin, cck, glp1, insulin, taste, sensitivity } = values;
+      const parts = [];
+      if (ghrelin > 65) parts.push("ghrelin is strongly boosting hunger-sensitive arcuate neurons");
+      if (taste > 60) parts.push("taste cues are helping initiate feeding");
+      if (leptin * (sensitivity / 100) < 30 && leptin < 45) parts.push("weak leptin signaling is removing a longer-term satiety brake");
+      if (cck > 65 || glp1 > 65 || insulin > 65) parts.push("satiety signals are strongly activating POMC/CART-type output");
+      if (sensitivity < 45 && leptin > 60) parts.push("high leptin is present, but the system is treating it as weak because sensitivity is low");
+      return parts;
+    }
+
+    function update() {
+      const values = Object.fromEntries(ids.map(id => [id, Number(sliders[id].value)]));
+      valueLabels.ghrelin.textContent = values.ghrelin;
+      valueLabels.leptin.textContent = values.leptin;
+      valueLabels.cck.textContent = values.cck;
+      valueLabels.glp1.textContent = values.glp1;
+      valueLabels.insulin.textContent = values.insulin;
+      valueLabels.taste.textContent = values.taste;
+      valueLabels.sensitivity.textContent = `${values.sensitivity}%`;
+
+      const effectiveLeptin = values.leptin * (values.sensitivity / 100);
+
+      const hungerNode = clamp(
+        50
+        + 0.48 * values.ghrelin
+        + 0.18 * values.taste
+        - 0.28 * effectiveLeptin
+        - 0.16 * values.cck
+        - 0.16 * values.insulin
+        - 0.06 * values.glp1,
+        0, 100
+      );
+
+      const satietyNode = clamp(
+        12
+        + 0.34 * effectiveLeptin
+        + 0.22 * values.cck
+        + 0.22 * values.glp1
+        + 0.18 * values.insulin
+        - 0.20 * values.ghrelin,
+        0, 100
+      );
+
+      const pvn = clamp(50 + 0.55 * satietyNode - 0.60 * hungerNode, 0, 100);
+      const lh = clamp(75 - 0.72 * pvn + 0.10 * hungerNode, 0, 100);
+      const hungerRating = clamp((0.78 * lh + 0.22 * hungerNode) / 10, 0, 10);
+      const mealDrive = clamp((0.72 * lh + 0.18 * hungerNode - 0.10 * satietyNode) / 10, 0, 10);
+
+      const nodeMap = [
+        ["node-hunger", hungerNode, "hungerNodeScore"],
+        ["node-satiety", satietyNode, "satietyNodeScore"],
+        ["node-pvn", pvn, "pvnScore"],
+        ["node-lh", lh, "lhScore"],
+      ];
+
+      nodeMap.forEach(([nodeId, val, scoreId]) => {
+        const node = document.getElementById(nodeId);
+        node.classList.remove("low", "mid", "high");
+        node.classList.add(nodeClass(val));
+        document.getElementById(scoreId).textContent = toPercent(val);
+      });
+
+      document.getElementById("hungerValue").textContent = `${hungerRating.toFixed(1)} / 10`;
+      document.getElementById("hungerFill").style.width = `${hungerRating * 10}%`;
+      document.getElementById("hungerLabel").textContent = descriptor010(hungerRating);
+
+      const [mealText, mealNote] = mealDescriptor(mealDrive);
+      document.getElementById("mealValue").textContent = mealText;
+      document.getElementById("mealFill").style.width = `${mealDrive * 10}%`;
+      document.getElementById("mealLabel").textContent = mealNote;
+
+      const parts = sentenceParts(values);
+      let explanation = "In this teaching model, the PVN restrains feeding by inhibiting the lateral hypothalamus. ";
+      explanation += pvn < 35
+        ? "Right now the PVN is relatively suppressed, so the lateral hypothalamus is disinhibited and feeding output rises. "
+        : pvn > 65
+          ? "Right now the PVN is relatively active, so the lateral hypothalamus is being held down and feeding output stays lower. "
+          : "Right now the PVN is in the middle range, so the system shows a mixed hunger-satiety state. ";
+      if (parts.length) explanation += parts.join("; ") + ".";
+      document.getElementById("explainBox").textContent = explanation;
+
+      document.getElementById("formulaBox").textContent =
+`Teaching rules
+Hunger arcuate ≈ ghrelin + taste − leptin(signal) − CCK − insulin − small GLP-1 effect
+Satiety arcuate ≈ leptin(signal) + CCK + GLP-1 + insulin − ghrelin
+PVN ≈ satiety drive − hunger drive
+LH ≈ disinhibited when PVN is low
+
+Effective leptin = leptin × leptin sensitivity
+This is a transparent classroom model, not a physiological simulator.`;
+    }
+
+    function applyPreset(name) {
+      const preset = presets[name];
+      Object.entries(preset).forEach(([key, val]) => {
+        sliders[key].value = val;
+      });
+      update();
+    }
+
+    document.querySelectorAll("[data-preset]").forEach(btn => {
+      btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => applyPreset("reset"));
+    ids.forEach(id => sliders[id].addEventListener("input", update));
+
+    function connect(fromId, toId, arrowId, labelId, labelShiftX = 0, labelShiftY = 0) {
+      const diagram = document.getElementById("diagram");
+      const from = document.getElementById(fromId).getBoundingClientRect();
+      const to = document.getElementById(toId).getBoundingClientRect();
+      const box = diagram.getBoundingClientRect();
+      const x1 = from.left + from.width / 2 - box.left;
+      const y1 = from.top + from.height / 2 - box.top;
+      const x2 = to.left + to.width / 2 - box.left;
+      const y2 = to.top + to.height / 2 - box.top;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.sqrt(dx * dx + dy * dy);
+      const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+      const arrow = document.getElementById(arrowId);
+      arrow.style.left = `${x1}px`;
+      arrow.style.top = `${y1}px`;
+      arrow.style.width = `${len}px`;
+      arrow.style.transform = `rotate(${angle}deg)`;
+
+      const label = document.getElementById(labelId);
+      label.style.left = `${x1 + dx * 0.52 + labelShiftX}px`;
+      label.style.top = `${y1 + dy * 0.52 + labelShiftY}px`;
+    }
+
+    function renderConnections() {
+      connect("node-hunger", "node-pvn", "arrow-hunger-pvn", "label-hunger-pvn", -20, -34);
+      connect("node-satiety", "node-pvn", "arrow-satiety-pvn", "label-satiety-pvn", 10, -34);
+      connect("node-pvn", "node-lh", "arrow-pvn-lh", "label-pvn-lh", 16, -8);
+    }
+
+    window.addEventListener("resize", renderConnections);
+    applyPreset("reset");
+    setTimeout(renderConnections, 40);
+  </script>
+</body>
+</html>

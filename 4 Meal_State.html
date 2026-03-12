@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meal State Predictor</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --panel-2: #1a2340;
+      --text: #eaf0ff;
+      --muted: #9fb0d9;
+      --line: #314166;
+      --good: #68d391;
+      --warn: #f6ad55;
+      --hot: #fc8181;
+      --cool: #63b3ed;
+      --accent: #8aa4ff;
+      --shadow: 0 12px 30px rgba(0,0,0,0.28);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg, #0b1020 0%, #101933 100%);
+      color: var(--text);
+    }
+
+    .wrap {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .hero, .panel {
+      background: rgba(19, 26, 46, 0.96);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero { padding: 24px; }
+    .panel { padding: 18px; }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 2rem;
+      line-height: 1.1;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.1rem;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 360px 420px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .case-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .case-btn {
+      width: 100%;
+      text-align: left;
+      padding: 16px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: var(--panel-2);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .case-btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(138,164,255,0.5);
+      background: #202c50;
+    }
+
+    .case-btn.active {
+      border-color: rgba(138,164,255,0.7);
+      box-shadow: 0 0 0 2px rgba(138,164,255,0.16) inset;
+      background: #22305a;
+    }
+
+    .case-title {
+      font-weight: 800;
+      margin-bottom: 6px;
+      font-size: 1rem;
+    }
+
+    .case-desc {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+
+    .challenge-box, .reveal-box, .explain-box {
+      background: var(--panel-2);
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: 18px;
+      padding: 14px;
+    }
+
+    .prompt-list {
+      display: grid;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .prompt {
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .prompt label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 8px;
+      font-size: 0.93rem;
+    }
+
+    .choice-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .choice {
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .choice:hover { transform: translateY(-1px); }
+    .choice.selected { background: #2c3c6b; border-color: rgba(138,164,255,0.6); }
+    .choice.correct { background: rgba(104,211,145,0.18); border-color: rgba(104,211,145,0.55); }
+    .choice.incorrect { background: rgba(252,129,129,0.18); border-color: rgba(252,129,129,0.5); }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+      align-items: center;
+    }
+
+    .teacher-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    .teacher-toggle input { accent-color: var(--accent); }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 14px;
+      background: #2c3c6b;
+      color: var(--text);
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover { transform: translateY(-1px); background: #38508f; }
+    button.secondary { background: #1e2847; }
+    button.ghost { background: transparent; border: 1px solid rgba(255,255,255,0.12); }
+
+    .stepper {
+      display: grid;
+      gap: 14px;
+    }
+
+    .step {
+      border-radius: 18px;
+      padding: 14px;
+      background: var(--panel-2);
+      border: 1px solid rgba(255,255,255,0.05);
+      opacity: 0.28;
+      transform: translateY(6px);
+      transition: opacity 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+    }
+
+    .step.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .step-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      background: rgba(138,164,255,0.18);
+      color: var(--text);
+      border: 1px solid rgba(138,164,255,0.3);
+      flex: 0 0 auto;
+    }
+
+    .step-title {
+      font-weight: 800;
+      font-size: 0.96rem;
+    }
+
+    .signal-badges, .outcome-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+      padding: 7px 11px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .up { color: var(--hot); }
+    .down { color: var(--cool); }
+    .hold { color: var(--warn); }
+
+    .network {
+      min-height: 300px;
+      position: relative;
+      background: radial-gradient(circle at 50% 18%, rgba(99,179,237,0.08), transparent 28%), var(--panel-2);
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.05);
+      overflow: hidden;
+      margin-top: 12px;
+    }
+
+    .node {
+      position: absolute;
+      width: 144px;
+      min-height: 144px;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 14px;
+      border: 2px solid rgba(255,255,255,0.08);
+      box-shadow: inset 0 0 22px rgba(255,255,255,0.03), 0 8px 18px rgba(0,0,0,0.22);
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .node h3 { margin: 0 0 4px; font-size: 0.96rem; }
+    .node .sub { color: var(--muted); font-size: 0.78rem; }
+    .node .val { margin-top: 10px; font-size: 1.45rem; font-weight: 800; }
+    .node.low { background: rgba(99,179,237,0.14); border-color: rgba(99,179,237,0.45); }
+    .node.mid { background: rgba(246,173,85,0.14); border-color: rgba(246,173,85,0.45); }
+    .node.high { background: rgba(252,129,129,0.16); border-color: rgba(252,129,129,0.48); }
+    .node.pulse { animation: pulse 1.2s ease-in-out 2; }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    #hungerNode { top: 24px; left: 28px; }
+    #satietyNode { top: 24px; right: 28px; }
+    #pvnNode { top: 148px; left: 50%; transform: translateX(-50%); }
+    #lhNode { bottom: 18px; left: 50%; transform: translateX(-50%); }
+
+    .arrow {
+      position: absolute;
+      height: 6px;
+      border-radius: 999px;
+      transform-origin: left center;
+      transition: opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .arrow::after {
+      content: "";
+      position: absolute;
+      right: -2px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 0;
+      height: 0;
+      border-left: 12px solid currentColor;
+      border-top: 8px solid transparent;
+      border-bottom: 8px solid transparent;
+      color: inherit;
+    }
+
+    .arrow.excite { color: var(--good); background: rgba(104,211,145,0.5); }
+    .arrow.inhibit { color: var(--hot); background: rgba(252,129,129,0.5); }
+    .arrow.strong { box-shadow: 0 0 18px currentColor; }
+    .arrow.weak { opacity: 0.3; }
+    .arrow.disinhibited { color: var(--warn); background: rgba(246,173,85,0.72); box-shadow: 0 0 20px rgba(246,173,85,0.88); }
+
+    .label {
+      position: absolute;
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(11,16,32,0.86);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .status-card {
+      background: var(--panel-2);
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: 18px;
+      padding: 14px;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .status {
+      padding: 12px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: 14px;
+    }
+
+    .status .k {
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-bottom: 4px;
+    }
+
+    .status .v {
+      font-weight: 800;
+      font-size: 1rem;
+    }
+
+    .feedback {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+
+    .cold-open {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .cold-open .k {
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .cold-open .v {
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    .teacher-mode .wrap {
+      max-width: 1700px;
+      padding: 18px;
+      gap: 14px;
+    }
+
+    .teacher-mode .hero {
+      padding: 18px 20px;
+    }
+
+    .teacher-mode .layout {
+      grid-template-columns: 320px 360px 1fr;
+      gap: 14px;
+    }
+
+    .teacher-mode .panel {
+      padding: 14px;
+    }
+
+    .teacher-mode h1 {
+      font-size: 1.7rem;
+    }
+
+    .teacher-mode .case-btn,
+    .teacher-mode .challenge-box,
+    .teacher-mode .reveal-box,
+    .teacher-mode .explain-box,
+    .teacher-mode .status-card,
+    .teacher-mode .step,
+    .teacher-mode .prompt,
+    .teacher-mode .cold-open {
+      border-radius: 14px;
+    }
+
+    .teacher-mode .network {
+      min-height: 260px;
+    }
+
+    .teacher-mode .node {
+      width: 126px;
+      min-height: 126px;
+      padding: 12px;
+    }
+
+    .teacher-mode .case-desc,
+    .teacher-mode .small,
+    .teacher-mode .feedback {
+      font-size: 0.82rem;
+      line-height: 1.35;
+    }
+
+    .small { font-size: 0.86rem; color: var(--muted); line-height: 1.45; }
+
+    @media (max-width: 1180px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      .wrap { padding: 14px; }
+      .hero, .panel { border-radius: 18px; }
+      .status-grid { grid-template-columns: 1fr; }
+      .network { min-height: 360px; }
+      .node { width: 126px; min-height: 126px; }
+      #hungerNode { left: 12px; }
+      #satietyNode { right: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>Meal State Predictor</h1>
+      <p>
+        Start with a case, commit to predictions, then reveal the causal chain from body signals to arcuate neurons,
+        PVN, LH, and feeding output. This is a transparent teaching model designed for chapter introduction.
+      </p>
+      <div class="hero-actions">
+        <button id="randomCaseBtn">Random case</button>
+        <button class="secondary" id="nextCaseBtn">Next case</button>
+        <label class="teacher-toggle">
+          <input type="checkbox" id="teacherModeToggle" />
+          Teacher mode
+        </label>
+      </div>
+    </section>
+
+    <section class="layout">
+      <aside class="panel">
+        <h2>Choose a case</h2>
+        <p class="small">These cases are designed as chapter-opening hooks. Each one changes the balance of hunger and satiety signals.</p>
+        <div class="case-grid" id="caseGrid"></div>
+      </aside>
+
+      <section class="panel">
+        <h2>Predict first</h2>
+        <div class="challenge-box">
+          <div class="cold-open">
+            <div class="k">Cold-open prompt</div>
+            <div class="v" id="coldOpenText"></div>
+          </div>
+          <div class="small">Have students commit before reveal. Then compare predictions to the causal chain.</div>
+          <div class="prompt-list" id="promptList"></div>
+          <div class="action-row">
+            <button id="checkBtn">Check predictions</button>
+            <button class="ghost" id="revealBtn">Reveal step-by-step</button>
+            <button class="secondary" id="resetPredictionsBtn">Reset predictions</button>
+          </div>
+          <div class="feedback" id="scoreText">Make your predictions for the selected case.</div>
+        </div>
+      </section>
+
+      <main class="panel">
+        <h2>Reveal and explain</h2>
+        <div class="reveal-box stepper">
+          <div class="step" id="step1">
+            <div class="step-head">
+              <div class="step-num">1</div>
+              <div class="step-title">Peripheral signals shift</div>
+            </div>
+            <div class="small" id="step1Text"></div>
+            <div class="signal-badges" id="signalBadges"></div>
+          </div>
+
+          <div class="step" id="step2">
+            <div class="step-head">
+              <div class="step-num">2</div>
+              <div class="step-title">Arcuate balance changes</div>
+            </div>
+            <div class="small" id="step2Text"></div>
+          </div>
+
+          <div class="step" id="step3">
+            <div class="step-head">
+              <div class="step-num">3</div>
+              <div class="step-title">PVN and LH respond</div>
+            </div>
+            <div class="small" id="step3Text"></div>
+            <div class="network" id="network">
+              <div class="node" id="hungerNode">
+                <h3>Arcuate Hunger</h3>
+                <div class="sub">AgRP / NPY</div>
+                <div class="val" id="hungerNodeVal">0</div>
+              </div>
+              <div class="node" id="satietyNode">
+                <h3>Arcuate Satiety</h3>
+                <div class="sub">POMC / CART</div>
+                <div class="val" id="satietyNodeVal">0</div>
+              </div>
+              <div class="node" id="pvnNode">
+                <h3>PVN</h3>
+                <div class="sub">Restrains LH</div>
+                <div class="val" id="pvnNodeVal">0</div>
+              </div>
+              <div class="node" id="lhNode">
+                <h3>Lateral Hypothalamus</h3>
+                <div class="sub">Feeding output</div>
+                <div class="val" id="lhNodeVal">0</div>
+              </div>
+              <div class="arrow inhibit" id="arrowHP"></div>
+              <div class="arrow excite" id="arrowSP"></div>
+              <div class="arrow inhibit" id="arrowPL"></div>
+              <div class="label" id="labelHP">inhibits PVN</div>
+              <div class="label" id="labelSP">excites PVN</div>
+              <div class="label" id="labelPL">PVN inhibits LH</div>
+            </div>
+          </div>
+
+          <div class="step" id="step4">
+            <div class="step-head">
+              <div class="step-num">4</div>
+              <div class="step-title">Behavioral outcome</div>
+            </div>
+            <div class="small" id="step4Text"></div>
+            <div class="status-card">
+              <div class="outcome-badges" id="outcomeBadges"></div>
+              <div class="status-grid">
+                <div class="status">
+                  <div class="k">Predicted hunger</div>
+                  <div class="v" id="hungerStatus">—</div>
+                </div>
+                <div class="status">
+                  <div class="k">Meal size</div>
+                  <div class="v" id="mealStatus">—</div>
+                </div>
+                <div class="status">
+                  <div class="k">PVN state</div>
+                  <div class="v" id="pvnStatus">—</div>
+                </div>
+                <div class="status">
+                  <div class="k">LH state</div>
+                  <div class="v" id="lhStatus">—</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <footer class="small" style="text-align:center; padding: 0 8px 8px; color: var(--muted);">
+      Created by Herr Prof. Dr. Awesome-Sauce &amp; ChatGPT
+    </footer>
+  </div>
+
+  <script>
+    const cases = [
+      {
+        id: 'fasted',
+        title: 'Overnight fast',
+        desc: 'Empty stomach, little recent satiety input, ready to start a meal.',
+        coldOpen: 'You wake up hungry before breakfast. Which signal should rise first, and what should that do to the PVN-LH pathway?',
+        signals: { ghrelin: 'up', leptin: 'down', cck: 'down', glp1: 'down', insulin: 'down', taste: 'up' },
+        narrative: {
+          step1: 'An empty stomach biases the system toward hunger. Ghrelin rises while short-term satiety signals remain low.',
+          step2: 'AgRP/NPY-type hunger neurons gain an advantage over POMC/CART-type satiety neurons.',
+          step3: 'Because hunger-sensitive arcuate output inhibits the PVN, PVN restraint weakens and the lateral hypothalamus becomes disinhibited.',
+          step4: 'The system predicts strong meal initiation and a larger meal than baseline.'
+        },
+        answers: { ghrelin: 'up', arcuate: 'hunger', pvn: 'down', lh: 'disinhibited', meal: 'large' },
+        why: 'Fasting raises hunger drive by shifting the balance toward ghrelin and away from meal-related satiety cues.'
+      },
+      {
+        id: 'meal',
+        title: 'After a large meal',
+        desc: 'Strong gut and fuel signals after recent eating.',
+        coldOpen: 'A student says, “I just ate a huge meal, so hunger should still be high because taste was rewarding.” What does the circuit predict instead?',
+        signals: { ghrelin: 'down', leptin: 'hold', cck: 'up', glp1: 'up', insulin: 'up', taste: 'hold' },
+        narrative: {
+          step1: 'After a large meal, short-term satiety signals such as CCK, GLP-1, and insulin are relatively strong, while ghrelin falls.',
+          step2: 'POMC/CART-type satiety neurons gain the advantage and help support inhibitory control over feeding.',
+          step3: 'The PVN is supported by satiety-sensitive input, so it restrains the lateral hypothalamus more strongly.',
+          step4: 'The model predicts lower hunger and a smaller next meal.'
+        },
+        answers: { ghrelin: 'down', arcuate: 'satiety', pvn: 'up', lh: 'restrained', meal: 'small' },
+        why: 'Meal-ending cues dominate here, so satiety-side arcuate output should win.'
+      },
+      {
+        id: 'sleep',
+        title: 'Sleep deprived',
+        desc: 'Recent low sleep nudges the appetite system toward stronger hunger signaling.',
+        coldOpen: 'Why might a sleep-deprived person feel hungrier even before they have changed body fat or eaten a different meal?',
+        signals: { ghrelin: 'up', leptin: 'down', cck: 'hold', glp1: 'hold', insulin: 'hold', taste: 'hold' },
+        narrative: {
+          step1: 'This case models the lecture’s sleep-appetite link: ghrelin rises and leptin signaling falls relative to baseline.',
+          step2: 'That shift nudges arcuate processing toward hunger-sensitive output.',
+          step3: 'As hunger-sensitive output grows, PVN control weakens and LH drive becomes easier to recruit.',
+          step4: 'The model predicts elevated hunger and greater vulnerability to eating.'
+        },
+        answers: { ghrelin: 'up', arcuate: 'hunger', pvn: 'down', lh: 'disinhibited', meal: 'medium-large' },
+        why: 'Sleep changes do not act like a meal signal, but they do bias the system toward hunger.'
+      },
+      {
+        id: 'resistance',
+        title: 'Leptin resistance',
+        desc: 'Plenty of stored energy, but the signal is not being used effectively.',
+        coldOpen: 'If leptin comes from fat cells, why would a person with high stored energy still show relatively strong hunger output?',
+        signals: { ghrelin: 'hold', leptin: 'hold', cck: 'hold', glp1: 'hold', insulin: 'hold', taste: 'hold', leptinSignal: 'down' },
+        narrative: {
+          step1: 'Leptin may be present, but effective leptin signaling is weaker than expected because sensitivity is low.',
+          step2: 'That means satiety-sensitive arcuate support is blunted, even though energy stores are not low.',
+          step3: 'With weaker satiety support, PVN restraint is easier to lose and LH-driven feeding can remain relatively high.',
+          step4: 'The model predicts more hunger than students would expect if they only thought about total fat stores.'
+        },
+        answers: { ghrelin: 'hold', arcuate: 'hunger-lean', pvn: 'down', lh: 'disinhibited', meal: 'medium-large' },
+        why: 'This is the key paradox case: high stored energy does not help if the signal is not effectively read.'
+      },
+      {
+        id: 'glp1',
+        title: 'On a GLP-1 agonist',
+        desc: 'Satiety-supporting input is strengthened pharmacologically.',
+        coldOpen: 'How could a drug change appetite without inventing a new pathway? What if it simply pushes an existing satiety signal harder?',
+        signals: { ghrelin: 'down', leptin: 'hold', cck: 'up', glp1: 'up', insulin: 'hold', taste: 'down' },
+        narrative: {
+          step1: 'The satiety side of the system is boosted, especially through GLP-1-related input.',
+          step2: 'That pushes arcuate balance toward POMC/CART-like output and away from hunger dominance.',
+          step3: 'With stronger PVN support, the lateral hypothalamus is held down more effectively.',
+          step4: 'The model predicts reduced hunger and smaller meals.'
+        },
+        answers: { ghrelin: 'down', arcuate: 'satiety', pvn: 'up', lh: 'restrained', meal: 'small' },
+        why: 'This case helps students connect pharmacology to the same circuit logic rather than memorizing a drug fact.'
+      }
+    ];
+
+    const questions = [
+      { key: 'ghrelin', label: 'What happens to ghrelin?', options: ['up', 'down', 'hold'] },
+      { key: 'arcuate', label: 'Which side of the arcuate nucleus should dominate?', options: ['hunger', 'satiety', 'hunger-lean'] },
+      { key: 'pvn', label: 'What happens to PVN activity?', options: ['up', 'down'] },
+      { key: 'lh', label: 'What happens to the lateral hypothalamus?', options: ['restrained', 'disinhibited'] },
+      { key: 'meal', label: 'Predicted meal size?', options: ['small', 'medium-large', 'large'] }
+    ];
+
+    let currentCase = cases[0];
+    const teacherModeToggle = document.getElementById('teacherModeToggle');
+    const predictions = {};
+
+    const caseGrid = document.getElementById('caseGrid');
+    const promptList = document.getElementById('promptList');
+    const scoreText = document.getElementById('scoreText');
+
+    function badgeLabel(name, dir) {
+      const cls = dir === 'up' ? 'up' : dir === 'down' ? 'down' : 'hold';
+      const arrow = dir === 'up' ? '↑' : dir === 'down' ? '↓' : '↔';
+      return `<span class="badge ${cls}">${arrow} ${name}</span>`;
+    }
+
+    function renderCases() {
+      caseGrid.innerHTML = cases.map(c => `
+        <button class="case-btn ${c.id === currentCase.id ? 'active' : ''}" data-case="${c.id}">
+          <div class="case-title">${c.title}</div>
+          <div class="case-desc">${c.desc}</div>
+        </button>
+      `).join('');
+
+      caseGrid.querySelectorAll('[data-case]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentCase = cases.find(c => c.id === btn.dataset.case);
+          resetPredictions();
+          renderCases();
+          renderQuestions();
+          updateColdOpen();
+          resetReveal();
+        });
+      });
+    }
+
+    function updateColdOpen() {
+      document.getElementById('coldOpenText').textContent = currentCase.coldOpen;
+    }
+
+    function renderQuestions() {
+      promptList.innerHTML = questions.map(q => `
+        <div class="prompt">
+          <label>${q.label}</label>
+          <div class="choice-row" data-q="${q.key}">
+            ${q.options.map(opt => `
+              <button class="choice ${predictions[q.key] === opt ? 'selected' : ''}" data-q="${q.key}" data-opt="${opt}">${opt}</button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      promptList.querySelectorAll('.choice').forEach(btn => {
+        btn.addEventListener('click', () => {
+          predictions[btn.dataset.q] = btn.dataset.opt;
+          renderQuestions();
+        });
+      });
+
+      scoreText.textContent = `Case: ${currentCase.title}. Make your predictions, then check them or reveal the chain.`;
+    }
+
+    function resetPredictions() {
+      Object.keys(predictions).forEach(k => delete predictions[k]);
+      scoreText.textContent = 'Predictions reset.';
+    }
+
+    function checkPredictions() {
+      let completed = 0;
+      let correct = 0;
+
+      questions.forEach(q => {
+        if (predictions[q.key]) completed += 1;
+      });
+
+      promptList.querySelectorAll('.choice').forEach(btn => {
+        const q = btn.dataset.q;
+        const opt = btn.dataset.opt;
+        btn.classList.remove('correct', 'incorrect');
+        if (!predictions[q]) return;
+        if (predictions[q] === opt && opt === currentCase.answers[q]) {
+          btn.classList.add('correct');
+        } else if (predictions[q] === opt && opt !== currentCase.answers[q]) {
+          btn.classList.add('incorrect');
+        }
+      });
+
+      questions.forEach(q => {
+        if (predictions[q.key] && predictions[q.key] === currentCase.answers[q]) correct += 1;
+      });
+
+      scoreText.textContent = completed < questions.length
+        ? `You have ${completed}/${questions.length} predictions filled in. ${correct} correct so far.`
+        : `${correct}/${questions.length} predictions correct. ${currentCase.why}`;
+    }
+
+    function revealStepByStep() {
+      resetReveal();
+      const steps = ['step1', 'step2', 'step3', 'step4'];
+      steps.forEach((id, i) => {
+        setTimeout(() => document.getElementById(id).classList.add('visible'), i * 420);
+      });
+
+      document.getElementById('step1Text').textContent = currentCase.narrative.step1;
+      document.getElementById('step2Text').textContent = currentCase.narrative.step2;
+      document.getElementById('step3Text').textContent = currentCase.narrative.step3;
+      document.getElementById('step4Text').textContent = currentCase.narrative.step4;
+
+      const signalHtml = [];
+      const mapNames = {
+        ghrelin: 'ghrelin', leptin: 'leptin', cck: 'CCK', glp1: 'GLP-1', insulin: 'insulin', taste: 'taste cues', leptinSignal: 'effective leptin signal'
+      };
+      Object.entries(currentCase.signals).forEach(([k, v]) => signalHtml.push(badgeLabel(mapNames[k], v)));
+      document.getElementById('signalBadges').innerHTML = signalHtml.join('');
+
+      const result = deriveState(currentCase);
+      paintNetwork(result);
+      paintOutcomes(result);
+    }
+
+    function deriveState(caseObj) {
+      const profiles = {
+        fasted: { hunger: 82, satiety: 24, pvn: 16, lh: 86, hungerText: 'High', mealText: 'Large', pvnText: 'Suppressed', lhText: 'Disinhibited' },
+        meal: { hunger: 22, satiety: 84, pvn: 86, lh: 18, hungerText: 'Low', mealText: 'Small', pvnText: 'Active', lhText: 'Restrained' },
+        sleep: { hunger: 70, satiety: 38, pvn: 28, lh: 74, hungerText: 'Moderately high', mealText: 'Medium-large', pvnText: 'Reduced', lhText: 'Disinhibited' },
+        resistance: { hunger: 64, satiety: 36, pvn: 30, lh: 70, hungerText: 'Moderately high', mealText: 'Medium-large', pvnText: 'Reduced', lhText: 'Disinhibited' },
+        glp1: { hunger: 26, satiety: 82, pvn: 82, lh: 22, hungerText: 'Low', mealText: 'Small', pvnText: 'Active', lhText: 'Restrained' }
+      };
+      return profiles[caseObj.id];
+    }
+
+    function nodeClass(v) {
+      if (v < 34) return 'low';
+      if (v < 67) return 'mid';
+      return 'high';
+    }
+
+    function paintNode(id, valueId, val) {
+      const el = document.getElementById(id);
+      el.classList.remove('low', 'mid', 'high', 'pulse');
+      el.classList.add(nodeClass(val));
+      document.getElementById(valueId).textContent = val;
+    }
+
+    function paintNetwork(result) {
+      paintNode('hungerNode', 'hungerNodeVal', result.hunger);
+      paintNode('satietyNode', 'satietyNodeVal', result.satiety);
+      paintNode('pvnNode', 'pvnNodeVal', result.pvn);
+      paintNode('lhNode', 'lhNodeVal', result.lh);
+
+      const hp = document.getElementById('arrowHP');
+      const sp = document.getElementById('arrowSP');
+      const pl = document.getElementById('arrowPL');
+      [hp, sp, pl].forEach(a => a.classList.remove('strong', 'weak', 'disinhibited'));
+
+      if (result.hunger >= 67) hp.classList.add('strong');
+      else hp.classList.add('weak');
+
+      if (result.satiety >= 67) sp.classList.add('strong');
+      else sp.classList.add('weak');
+
+      if (result.pvn < 35 && result.lh > 65) {
+        pl.classList.add('disinhibited', 'weak');
+        document.getElementById('lhNode').classList.add('pulse');
+      } else if (result.pvn > 65) {
+        pl.classList.add('strong');
+        document.getElementById('pvnNode').classList.add('pulse');
+      } else {
+        pl.classList.add('weak');
+      }
+    }
+
+    function paintOutcomes(result) {
+      document.getElementById('hungerStatus').textContent = result.hungerText;
+      document.getElementById('mealStatus').textContent = result.mealText;
+      document.getElementById('pvnStatus').textContent = result.pvnText;
+      document.getElementById('lhStatus').textContent = result.lhText;
+
+      const badges = [];
+      if (result.hunger >= 65) badges.push('<span class="badge up">↑ hunger output</span>');
+      if (result.satiety >= 65) badges.push('<span class="badge down">↓ hunger drive via satiety support</span>');
+      if (result.pvn < 35) badges.push('<span class="badge hold">PVN restraint weakened</span>');
+      if (result.lh > 65) badges.push('<span class="badge up">LH feeding output elevated</span>');
+      if (result.pvn > 65) badges.push('<span class="badge down">PVN restraint strong</span>');
+      document.getElementById('outcomeBadges').innerHTML = badges.join('');
+    }
+
+    function connect(fromId, toId, arrowId, labelId, shiftX = 0, shiftY = 0) {
+      const box = document.getElementById('network').getBoundingClientRect();
+      const from = document.getElementById(fromId).getBoundingClientRect();
+      const to = document.getElementById(toId).getBoundingClientRect();
+      const x1 = from.left + from.width / 2 - box.left;
+      const y1 = from.top + from.height / 2 - box.top;
+      const x2 = to.left + to.width / 2 - box.left;
+      const y2 = to.top + to.height / 2 - box.top;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.sqrt(dx * dx + dy * dy);
+      const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+      const arrow = document.getElementById(arrowId);
+      arrow.style.left = `${x1}px`;
+      arrow.style.top = `${y1}px`;
+      arrow.style.width = `${len}px`;
+      arrow.style.transform = `rotate(${angle}deg)`;
+
+      const label = document.getElementById(labelId);
+      label.style.left = `${x1 + dx * 0.52 + shiftX}px`;
+      label.style.top = `${y1 + dy * 0.52 + shiftY}px`;
+    }
+
+    function renderConnections() {
+      connect('hungerNode', 'pvnNode', 'arrowHP', 'labelHP', -22, -34);
+      connect('satietyNode', 'pvnNode', 'arrowSP', 'labelSP', 8, -34);
+      connect('pvnNode', 'lhNode', 'arrowPL', 'labelPL', 16, -8);
+    }
+
+    function resetReveal() {
+      ['step1','step2','step3','step4'].forEach(id => document.getElementById(id).classList.remove('visible'));
+      document.getElementById('signalBadges').innerHTML = '';
+      document.getElementById('outcomeBadges').innerHTML = '';
+      document.getElementById('step1Text').textContent = '';
+      document.getElementById('step2Text').textContent = '';
+      document.getElementById('step3Text').textContent = '';
+      document.getElementById('step4Text').textContent = '';
+      document.getElementById('hungerStatus').textContent = '—';
+      document.getElementById('mealStatus').textContent = '—';
+      document.getElementById('pvnStatus').textContent = '—';
+      document.getElementById('lhStatus').textContent = '—';
+      ['hungerNode','satietyNode','pvnNode','lhNode'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove('low','mid','high','pulse');
+      });
+      ['hungerNodeVal','satietyNodeVal','pvnNodeVal','lhNodeVal'].forEach(id => document.getElementById(id).textContent = '0');
+      ['arrowHP','arrowSP','arrowPL'].forEach(id => document.getElementById(id).classList.remove('strong','weak','disinhibited'));
+    }
+
+    document.getElementById('checkBtn').addEventListener('click', checkPredictions);
+    document.getElementById('randomCaseBtn').addEventListener('click', () => {
+      const choices = cases.filter(c => c.id !== currentCase.id);
+      currentCase = choices[Math.floor(Math.random() * choices.length)];
+      resetPredictions();
+      renderCases();
+      renderQuestions();
+      updateColdOpen();
+      resetReveal();
+    });
+
+    document.getElementById('nextCaseBtn').addEventListener('click', () => {
+      const idx = cases.findIndex(c => c.id === currentCase.id);
+      currentCase = cases[(idx + 1) % cases.length];
+      resetPredictions();
+      renderCases();
+      renderQuestions();
+      updateColdOpen();
+      resetReveal();
+    });
+
+    teacherModeToggle.addEventListener('change', () => {
+      document.body.classList.toggle('teacher-mode', teacherModeToggle.checked);
+      setTimeout(renderConnections, 80);
+    });
+    document.getElementById('revealBtn').addEventListener('click', revealStepByStep);
+    document.getElementById('resetPredictionsBtn').addEventListener('click', () => {
+      resetPredictions();
+      renderQuestions();
+    });
+
+    window.addEventListener('resize', renderConnections);
+
+    renderCases();
+    renderQuestions();
+    updateColdOpen();
+    setTimeout(renderConnections, 60);
+  </script>
+</body>
+</html>

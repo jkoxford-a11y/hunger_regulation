@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Build the Circuit — Discover the Feeding Pathway</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bitter:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Work+Sans:wght@300;400;500;600;700;800&family=Source+Code+Pro:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0d1b2a;
+    --bg-surface: #132238;
+    --bg-card: #162a45;
+    --bg-blueprint: #0f2035;
+    --border: #1e3a5f;
+    --border-focus: #2d5a8a;
+    --grid-line: #15304d;
+    --text: #d4e3f5;
+    --text-muted: #7da0c4;
+    --text-dim: #4a7099;
+    --node-inactive: #1a3555;
+    --node-border: #2a5580;
+    --excitatory: #22d3ee;
+    --inhibitory: #f472b6;
+    --hunger: #fb923c;
+    --satiety: #34d399;
+    --feeding: #facc15;
+    --correct: #34d399;
+    --wrong: #f87171;
+    --accent: #60a5fa;
+    --font-display: 'Bitter', Georgia, serif;
+    --font-body: 'Work Sans', sans-serif;
+    --font-mono: 'Source Code Pro', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    padding: 16px 12px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .header { text-align: center; margin-bottom: 14px; }
+  .header h1 {
+    font-family: var(--font-display); font-size: 24px; font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+  .header .subtitle { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+  .badge {
+    display: inline-block; margin-top: 6px; padding: 3px 14px;
+    border-radius: 20px; font-family: var(--font-mono); font-size: 10px;
+    font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px;
+    background: rgba(96,165,250,0.1); border: 1px solid rgba(96,165,250,0.25);
+    color: var(--accent);
+  }
+
+  /* Progress */
+  .progress-bar {
+    max-width: 700px; margin: 0 auto 16px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .progress-step {
+    flex: 1; height: 4px; border-radius: 2px;
+    background: var(--border); transition: background 0.4s;
+  }
+  .progress-step.done { background: var(--correct); }
+  .progress-step.current { background: var(--accent); }
+  .progress-label {
+    font-family: var(--font-mono); font-size: 10px; color: var(--text-dim);
+    margin-left: 8px; white-space: nowrap;
+  }
+
+  /* Layout */
+  .build-layout {
+    max-width: 900px; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+  }
+
+  /* Stage prompt */
+  .stage-prompt {
+    text-align: center; margin-bottom: 12px;
+  }
+  .stage-num {
+    font-family: var(--font-mono); font-size: 10px; color: var(--accent);
+    text-transform: uppercase; letter-spacing: 2px; margin-bottom: 4px;
+  }
+  .stage-question {
+    font-family: var(--font-display); font-size: 18px; font-weight: 700;
+    line-height: 1.4; max-width: 600px; margin: 0 auto;
+  }
+  .stage-context {
+    font-size: 12px; color: var(--text-muted); margin-top: 6px;
+    max-width: 550px; margin-left: auto; margin-right: auto;
+    line-height: 1.5;
+  }
+
+  /* Blueprint canvas */
+  .blueprint {
+    position: relative; border-radius: 10px; overflow: hidden;
+    background: var(--bg-blueprint);
+    border: 1px solid var(--border);
+    min-height: 260px;
+  }
+  .blueprint-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 30px 30px;
+    opacity: 0.4;
+  }
+  .blueprint svg {
+    position: relative; z-index: 1;
+    width: 100%; height: 260px;
+  }
+
+  /* Choice buttons */
+  .choices {
+    display: flex; gap: 8px; justify-content: center;
+    flex-wrap: wrap; margin-top: 14px;
+  }
+  .choice-btn {
+    padding: 10px 18px; border-radius: 8px; cursor: pointer;
+    font-family: var(--font-body); font-size: 13px; font-weight: 600;
+    background: var(--bg-surface); border: 1.5px solid var(--border);
+    color: var(--text-muted); transition: all 0.2s;
+    min-width: 140px; text-align: center;
+  }
+  .choice-btn:hover:not(.disabled) { border-color: var(--accent); color: var(--text); }
+  .choice-btn.selected { border-color: var(--accent); color: var(--accent); background: rgba(96,165,250,0.1); }
+  .choice-btn.correct { border-color: var(--correct); color: var(--correct); background: rgba(52,211,153,0.1); }
+  .choice-btn.wrong { border-color: var(--wrong); color: var(--wrong); background: rgba(248,113,113,0.08); }
+  .choice-btn.disabled { pointer-events: none; opacity: 0.5; }
+
+  /* Test button */
+  .test-btn {
+    display: none; margin: 12px auto 0; padding: 10px 28px;
+    border-radius: 8px; cursor: pointer;
+    font-family: var(--font-body); font-size: 13px; font-weight: 700;
+    background: var(--accent); border: none; color: #fff;
+    transition: all 0.2s;
+  }
+  .test-btn:hover { opacity: 0.85; }
+  .test-btn.visible { display: block; }
+
+  /* Feedback */
+  .feedback-panel {
+    display: none; margin-top: 12px; padding: 12px 16px;
+    border-radius: 8px; font-size: 13px; line-height: 1.6;
+  }
+  .feedback-panel.visible { display: block; }
+  .feedback-panel.correct-fb {
+    background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.2);
+    color: var(--correct);
+  }
+  .feedback-panel.wrong-fb {
+    background: rgba(248,113,113,0.06); border: 1px solid rgba(248,113,113,0.2);
+    color: var(--wrong);
+  }
+  .feedback-panel strong { font-weight: 700; }
+
+  /* Simulation readout */
+  .sim-readout {
+    display: none; margin-top: 10px; padding: 10px 14px;
+    background: var(--bg-surface); border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .sim-readout.visible { display: block; }
+  .sim-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 3px 0; font-size: 12px;
+  }
+  .sim-label { color: var(--text-dim); }
+  .sim-val { font-family: var(--font-mono); font-weight: 600; font-size: 11px; }
+  .sim-bar { flex: 1; height: 4px; background: var(--border); border-radius: 2px; margin: 0 10px; }
+  .sim-fill { height: 100%; border-radius: 2px; transition: width 0.6s cubic-bezier(0.22,1,0.36,1); }
+
+  /* Next button */
+  .next-btn {
+    display: none; margin: 14px auto 0; padding: 10px 28px;
+    border-radius: 8px; cursor: pointer;
+    font-family: var(--font-body); font-size: 13px; font-weight: 700;
+    background: var(--correct); border: none; color: #fff;
+    transition: all 0.2s;
+  }
+  .next-btn:hover { opacity: 0.85; }
+  .next-btn.visible { display: block; }
+
+  /* Complete */
+  .complete-screen { display: none; text-align: center; padding: 30px; }
+  .complete-screen.visible { display: block; }
+  .complete-screen h2 { font-family: var(--font-display); font-size: 24px; margin-bottom: 8px; }
+  .complete-score { font-family: var(--font-mono); font-size: 42px; font-weight: 800; color: var(--correct); }
+
+  .restart-btn {
+    margin-top: 14px; padding: 10px 28px; border-radius: 8px;
+    cursor: pointer; font-family: var(--font-body); font-size: 13px;
+    font-weight: 700; background: var(--accent); border: none; color: #fff;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+
+  @media (max-width: 600px) {
+    .choices { flex-direction: column; align-items: center; }
+    .choice-btn { width: 90%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🔧 Build the Circuit</h1>
+  <p class="subtitle">Construct the hypothalamic feeding pathway step by step — predict, test, discover</p>
+  <div class="badge">Guided Discovery Activity</div>
+</div>
+
+<div class="progress-bar" id="progressBar"></div>
+
+<div class="build-layout" id="buildArea">
+  <div class="stage-prompt" id="stagePrompt"></div>
+  <div class="blueprint" id="blueprint">
+    <div class="blueprint-grid"></div>
+    <svg viewBox="0 0 700 260" id="bpSvg"></svg>
+  </div>
+  <div class="choices" id="choices"></div>
+  <button class="test-btn" id="testBtn" onclick="runTest()">⚡ Test Your Circuit</button>
+  <div class="feedback-panel" id="feedbackPanel"></div>
+  <div class="sim-readout" id="simReadout"></div>
+  <button class="next-btn" id="nextBtn" onclick="nextStage()">Next Step →</button>
+</div>
+
+<div class="complete-screen" id="completeScreen"></div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// STAGES
+// ═══════════════════════════════════════════════════
+const STAGES = [
+  {
+    id: 'lh_intro',
+    num: 'Stage 1 of 6',
+    question: 'What makes an animal eat?',
+    context: 'Researchers discovered that electrically stimulating one brain region causes immediate eating — even in a well-fed animal. Destroying it causes starvation. This is the Lateral Hypothalamus (LH). It\'s now on your circuit board.',
+    choices: [],
+    correctChoice: null,
+    noChoice: true, // Just an intro
+    feedback: 'The <strong>Lateral Hypothalamus</strong> is your feeding center. It promotes food seeking, releases orexin (arousal/motivation), and activates dopamine reward pathways. But something must regulate it — otherwise you\'d never stop eating.',
+    nodes: ['lh','feed'],
+    connections: [{ from:'lh', to:'feed', type:'exc' }],
+    sim: { feedingDrive: 0.85 },
+    simNote: 'With just the LH and nothing to stop it, feeding drive is always high.',
+  },
+  {
+    id: 'pvn_connection',
+    num: 'Stage 2 of 6',
+    question: 'Something must inhibit the LH — but how?',
+    context: 'You need a brake. Researchers found the Paraventricular Nucleus (PVN) connects to the LH. But what kind of connection would make sense?',
+    choices: [
+      { id: 'exc', label: '➕ Excitatory — PVN activates LH', desc: 'More PVN = more eating' },
+      { id: 'inh', label: '➖ Inhibitory — PVN suppresses LH', desc: 'More PVN = less eating' },
+    ],
+    correctChoice: 'inh',
+    feedback_correct: '✓ Correct! The PVN <strong>inhibits</strong> the lateral hypothalamus. When the PVN fires, it puts the brakes on feeding. This is your first control mechanism.',
+    feedback_wrong: '✗ If the PVN excited the LH, you\'d have two regions both driving eating — no brake at all! The PVN must <strong>inhibit</strong> the LH to create a stop signal. The connection is inhibitory.',
+    nodes: ['pvn','lh','feed'],
+    connections: [{ from:'pvn', to:'lh', type:'inh' }, { from:'lh', to:'feed', type:'exc' }],
+    sim_correct: { pvn: 0.7, lh: 0.3, feedingDrive: 0.3 },
+    sim_wrong: { pvn: 0.7, lh: 0.9, feedingDrive: 0.9 },
+    simNote_correct: 'PVN active → LH suppressed → low feeding drive. The brake works!',
+    simNote_wrong: 'If PVN excited LH, both would be active and you\'d never stop eating. That\'s why it must be inhibitory.',
+  },
+  {
+    id: 'satiety_neurons',
+    num: 'Stage 3 of 6',
+    question: 'What tells the PVN to activate?',
+    context: 'The PVN needs input. Satiety signals (leptin, insulin, CCK, glucose) arrive at the Arcuate Nucleus, where POMC/CART neurons detect them. How should these satiety neurons connect to the PVN?',
+    choices: [
+      { id: 'exc', label: '➕ Excitatory — Satiety activates PVN', desc: 'Full → PVN fires → LH inhibited → stop eating' },
+      { id: 'inh', label: '➖ Inhibitory — Satiety suppresses PVN', desc: 'Full → PVN silenced → LH free → keep eating' },
+    ],
+    correctChoice: 'exc',
+    feedback_correct: '✓ Correct! Satiety neurons <strong>excite the PVN</strong> via melanocortin. When you\'re full: satiety signals → POMC/CART fires → PVN activates → LH inhibited → stop eating. The logic chain works!',
+    feedback_wrong: '✗ If satiety neurons inhibited the PVN, being full would RELEASE the LH from inhibition — you\'d eat more when full! Satiety neurons must <strong>excite</strong> the PVN. Signal: melanocortin.',
+    nodes: ['satiety','pvn','lh','feed'],
+    connections: [
+      { from:'satiety', to:'pvn', type:'exc', label:'Melanocortin' },
+      { from:'pvn', to:'lh', type:'inh' },
+      { from:'lh', to:'feed', type:'exc' },
+    ],
+    sim_correct: { satiety: 0.8, pvn: 0.75, lh: 0.25, feedingDrive: 0.25 },
+    sim_wrong: { satiety: 0.8, pvn: 0.15, lh: 0.9, feedingDrive: 0.9 },
+    simNote_correct: 'Satiety high → PVN activated → LH suppressed → low feeding drive. You stop eating!',
+    simNote_wrong: 'Inhibiting the PVN would mean fullness causes MORE eating — absurd! The connection must be excitatory.',
+  },
+  {
+    id: 'hunger_neurons',
+    num: 'Stage 4 of 6',
+    question: 'Now for hunger — how do AgRP/NPY neurons turn eating ON?',
+    context: 'Hunger signals (ghrelin, taste) activate AgRP/NPY neurons in the arcuate nucleus. These neurons need to increase feeding. But the LH is currently being inhibited by the PVN. How could hunger neurons solve this?',
+    choices: [
+      { id: 'exc_lh', label: '➕ Excite the LH directly', desc: 'Hunger → LH on → eat' },
+      { id: 'inh_pvn', label: '➖ Inhibit the PVN', desc: 'Hunger → PVN off → LH released → eat' },
+      { id: 'inh_sat', label: '➖ Inhibit satiety neurons', desc: 'Hunger → satiety silenced → PVN off → eat' },
+    ],
+    correctChoice: 'inh_pvn',
+    feedback_correct: '✓ Correct! This is the key insight of the whole chapter: <strong>hunger turns eating ON by inhibiting an inhibitor</strong>. AgRP/NPY neurons suppress the PVN (using GABA, NPY, AgRP), which releases the LH from inhibition. Remove the brake on the brake → feeding. This double-negative logic is what makes students stumble on exams.',
+    feedback_wrong: '✗ While hunger neurons do interact with satiety neurons, the primary mechanism is more elegant: AgRP/NPY neurons <strong>inhibit the PVN directly</strong>. This "inhibition of an inhibitor" is the chapter\'s key insight — hunger removes the brake (PVN) that was holding down the LH. Double negative = feeding ON.',
+    nodes: ['hunger','satiety','pvn','lh','feed'],
+    connections: [
+      { from:'hunger', to:'pvn', type:'inh', label:'GABA · NPY · AgRP' },
+      { from:'satiety', to:'pvn', type:'exc', label:'Melanocortin' },
+      { from:'pvn', to:'lh', type:'inh' },
+      { from:'lh', to:'feed', type:'exc' },
+      { from:'hunger', to:'satiety', type:'inh', label:'' },
+    ],
+    sim_correct: { hunger: 0.8, satiety: 0.2, pvn: 0.15, lh: 0.85, feedingDrive: 0.85 },
+    sim_wrong: { hunger: 0.8, satiety: 0.2, pvn: 0.5, lh: 0.5, feedingDrive: 0.5 },
+    simNote_correct: 'Hunger high → PVN inhibited → LH released → strong feeding drive. Inhibiting an inhibitor = activation!',
+    simNote_wrong: 'That approach would work partially, but the primary circuit uses PVN inhibition. The double-negative is the elegant solution evolution found.',
+  },
+  {
+    id: 'vmh_role',
+    num: 'Stage 5 of 6',
+    question: 'The VMH lesion causes frequent eating. What does the VMH normally do?',
+    context: 'Destroying the ventromedial hypothalamus (VMH) increases meal frequency and causes obesity. Given what you\'ve built so far, where does the VMH fit?',
+    choices: [
+      { id: 'boost_pvn', label: '➕ VMH strengthens the PVN', desc: 'Enhances the brake on LH' },
+      { id: 'inh_lh', label: '➖ VMH inhibits the LH directly', desc: 'Second brake on feeding' },
+      { id: 'exc_hunger', label: '➕ VMH excites hunger neurons', desc: 'Would make lesion reduce eating' },
+    ],
+    correctChoice: 'boost_pvn',
+    feedback_correct: '✓ Correct! The VMH enhances satiety signaling to the PVN. Without it, the PVN\'s brake is weaker — satiety fades faster after meals, so the animal eats again sooner. That\'s why VMH lesions produce increased <em>meal frequency</em> (not meal size) — the stop signal wears off too quickly.',
+    feedback_wrong: '✗ The VMH strengthens satiety signaling <strong>to the PVN</strong>. Without it, the PVN doesn\'t inhibit the LH strongly enough, so satiety fades too quickly after meals. Result: more frequent meals (not larger ones). This distinction between VMH (frequency) and PVN (size) is a common exam question.',
+    nodes: ['hunger','satiety','pvn','vmh','lh','feed'],
+    connections: [
+      { from:'hunger', to:'pvn', type:'inh', label:'GABA · NPY · AgRP' },
+      { from:'satiety', to:'pvn', type:'exc', label:'Melanocortin' },
+      { from:'vmh', to:'pvn', type:'exc' },
+      { from:'pvn', to:'lh', type:'inh' },
+      { from:'lh', to:'feed', type:'exc' },
+      { from:'hunger', to:'satiety', type:'inh' },
+    ],
+    sim_correct: { hunger: 0.4, satiety: 0.5, vmh: 0.6, pvn: 0.7, lh: 0.3, feedingDrive: 0.3 },
+    sim_wrong: { hunger: 0.4, satiety: 0.5, vmh: 0.0, pvn: 0.45, lh: 0.55, feedingDrive: 0.55 },
+    simNote_correct: 'VMH boosts PVN → stronger inhibition of LH → feeding stays low between meals.',
+    simNote_wrong: 'Without VMH support, PVN is weaker → LH escapes inhibition sooner → animal eats again too quickly.',
+  },
+  {
+    id: 'complete_circuit',
+    num: 'Stage 6 of 6',
+    question: 'Your circuit is complete. Predict: what happens with a PVN lesion?',
+    context: 'You\'ve built the full feeding circuit. Now use it. If the PVN is destroyed, predict the primary phenotype.',
+    choices: [
+      { id: 'freq', label: '📈 More frequent meals', desc: 'Like VMH lesion' },
+      { id: 'size', label: '📏 Enormously larger meals', desc: 'Can\'t stop eating once started' },
+      { id: 'starve', label: '📉 Stops eating entirely', desc: 'Like LH lesion' },
+    ],
+    correctChoice: 'size',
+    feedback_correct: '✓ Correct! Without the PVN, there is <strong>no brake on the lateral hypothalamus</strong>. The LH runs unchecked. Meals start at roughly normal times (other cues still initiate eating), but the animal <em>cannot stop</em>. Stomach distension reaches dangerous levels. Carbohydrate intake especially increases at the first meal. This is different from VMH (frequency) — PVN lesion = meal SIZE.',
+    feedback_wrong: '✗ The PVN is the brake on the LH. Destroy it → no brake → LH runs unchecked → <strong>enormously larger meals</strong>. The animal can\'t terminate meals. This is the "stomach bursting" rat from the slides. Key distinction: VMH lesion = more frequent meals. PVN lesion = larger meals.',
+    nodes: ['hunger','satiety','pvn_lesion','vmh','lh','feed'],
+    connections: [
+      { from:'hunger', to:'pvn_lesion', type:'inh' },
+      { from:'satiety', to:'pvn_lesion', type:'exc' },
+      { from:'vmh', to:'pvn_lesion', type:'exc' },
+      { from:'lh', to:'feed', type:'exc' },
+    ],
+    sim_correct: { hunger: 0.5, satiety: 0.5, pvn: 0, lh: 0.95, feedingDrive: 0.95 },
+    sim_wrong: null,
+    simNote_correct: 'PVN destroyed → nothing inhibits LH → maximum feeding drive → enormous meal size.',
+  },
+];
+
+// Node positions for blueprint
+const NODE_POS = {
+  hunger:     { x: 80,  y: 60,  w: 120, h: 45, label: 'Hunger Neurons', sub: 'AgRP / NPY', color: '#fb923c' },
+  satiety:    { x: 80,  y: 150, w: 120, h: 45, label: 'Satiety Neurons', sub: 'POMC / CART', color: '#34d399' },
+  pvn:        { x: 300, y: 100, w: 100, h: 45, label: 'PVN', sub: 'Paraventricular', color: '#22d3ee' },
+  pvn_lesion: { x: 300, y: 100, w: 100, h: 45, label: 'PVN', sub: '✕ LESIONED', color: '#f87171' },
+  vmh:        { x: 260, y: 200, w: 90,  h: 40, label: 'VMH', sub: 'Ventromedial', color: '#34d399' },
+  lh:         { x: 460, y: 100, w: 110, h: 50, label: 'Lateral Hyp.', sub: 'Feeding center', color: '#facc15' },
+  feed:       { x: 610, y: 108, w: 60,  h: 38, label: 'Feeding', sub: '', color: '#facc15' },
+};
+
+// ═══════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════
+let currentStage = 0;
+let selectedChoice = null;
+let answered = false;
+let totalCorrect = 0;
+let totalWrong = 0;
+
+// ═══════════════════════════════════════════════════
+// RENDERING
+// ═══════════════════════════════════════════════════
+function renderProgress() {
+  let html = '';
+  for (let i = 0; i < STAGES.length; i++) {
+    const cls = i < currentStage ? 'done' : i === currentStage ? 'current' : '';
+    html += `<div class="progress-step ${cls}"></div>`;
+  }
+  html += `<span class="progress-label">Stage ${currentStage + 1}/${STAGES.length}</span>`;
+  document.getElementById('progressBar').innerHTML = html;
+}
+
+function renderStage() {
+  const stage = STAGES[currentStage];
+  answered = false;
+  selectedChoice = null;
+
+  // Prompt
+  document.getElementById('stagePrompt').innerHTML = `
+    <div class="stage-num">${stage.num}</div>
+    <div class="stage-question">${stage.question}</div>
+    <div class="stage-context">${stage.context}</div>
+  `;
+
+  // Blueprint
+  renderBlueprint(stage);
+
+  // Choices
+  if (stage.noChoice) {
+    document.getElementById('choices').innerHTML = '';
+    document.getElementById('testBtn').classList.add('visible');
+    document.getElementById('testBtn').textContent = '👁 See It In Action';
+  } else {
+    let choiceHtml = '';
+    for (const c of stage.choices) {
+      choiceHtml += `<button class="choice-btn" id="cb-${c.id}" onclick="selectChoice('${c.id}')">
+        <div>${c.label}</div>
+        <div style="font-size:10px;color:var(--text-dim);margin-top:2px;">${c.desc}</div>
+      </button>`;
+    }
+    document.getElementById('choices').innerHTML = choiceHtml;
+    document.getElementById('testBtn').classList.remove('visible');
+  }
+
+  // Hide feedback/sim/next
+  document.getElementById('feedbackPanel').classList.remove('visible');
+  document.getElementById('feedbackPanel').className = 'feedback-panel';
+  document.getElementById('simReadout').classList.remove('visible');
+  document.getElementById('nextBtn').classList.remove('visible');
+
+  document.getElementById('buildArea').style.display = 'flex';
+  document.getElementById('completeScreen').classList.remove('visible');
+}
+
+function renderBlueprint(stage) {
+  let svg = '';
+  const nodes = stage.nodes || [];
+  const conns = stage.connections || [];
+
+  // Draw connections
+  for (const conn of conns) {
+    const from = NODE_POS[conn.from];
+    const to = NODE_POS[conn.to];
+    if (!from || !to) continue;
+    const x1 = from.x + from.w, y1 = from.y + from.h/2;
+    const x2 = to.x, y2 = to.y + to.h/2;
+    const color = conn.type === 'inh' ? '#f472b6' : '#22d3ee';
+    const dash = conn.type === 'inh' ? 'stroke-dasharray="5,3"' : '';
+
+    const dx=x2-x1,dy=y2-y1,len=Math.sqrt(dx*dx+dy*dy)||1;
+    const nx=dx/len,ny=dy/len,px=-ny,py=nx;
+    const as=5,ax=x2-nx*2,ay=y2-ny*2;
+
+    svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="1.5" opacity="0.5" ${dash}/>`;
+    svg += `<path d="M ${ax-nx*as+px*as*0.4} ${ay-ny*as+py*as*0.4} L ${ax} ${ay} L ${ax-nx*as-px*as*0.4} ${ay-ny*as-py*as*0.4}" fill="${color}" opacity="0.5"/>`;
+    if (conn.label) {
+      const mx=(x1+x2)/2, my=(y1+y2)/2-8;
+      svg += `<text x="${mx}" y="${my}" text-anchor="middle" fill="${color}" font-family="var(--font-mono)" font-size="7" opacity="0.7">${conn.label}</text>`;
+    }
+  }
+
+  // Draw nodes
+  for (const nid of nodes) {
+    const n = NODE_POS[nid];
+    if (!n) continue;
+    const isLesion = nid === 'pvn_lesion';
+    svg += `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="7" fill="${n.color}15" stroke="${n.color}55" stroke-width="1.5" ${isLesion?'stroke-dasharray="4,3"':''}/>`;
+    if (isLesion) {
+      svg += `<line x1="${n.x+4}" y1="${n.y+4}" x2="${n.x+n.w-4}" y2="${n.y+n.h-4}" stroke="#f87171" stroke-width="2" opacity="0.5"/>`;
+      svg += `<line x1="${n.x+n.w-4}" y1="${n.y+4}" x2="${n.x+4}" y2="${n.y+n.h-4}" stroke="#f87171" stroke-width="2" opacity="0.5"/>`;
+    }
+    const ty = n.sub ? n.y+n.h/2-5 : n.y+n.h/2;
+    svg += `<text x="${n.x+n.w/2}" y="${ty}" text-anchor="middle" dominant-baseline="central" fill="${isLesion?'#f87171':n.color}" font-family="var(--font-body)" font-size="11" font-weight="700" opacity="${isLesion?0.5:1}">${n.label}</text>`;
+    if (n.sub) svg += `<text x="${n.x+n.w/2}" y="${n.y+n.h/2+9}" text-anchor="middle" dominant-baseline="central" fill="${isLesion?'#f8717188':'#4a7099'}" font-family="var(--font-mono)" font-size="8">${n.sub}</text>`;
+  }
+
+  // Ghost placeholders for future nodes
+  const allNodes = ['hunger','satiety','pvn','vmh','lh','feed'];
+  for (const nid of allNodes) {
+    if (!nodes.includes(nid) && !nodes.includes(nid+'_lesion')) {
+      const n = NODE_POS[nid];
+      if (!n) continue;
+      svg += `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="7" fill="none" stroke="${'#1e3a5f'}" stroke-width="1" stroke-dasharray="6,4" opacity="0.3"/>`;
+      svg += `<text x="${n.x+n.w/2}" y="${n.y+n.h/2}" text-anchor="middle" dominant-baseline="central" fill="#1e3a5f" font-family="var(--font-body)" font-size="10" opacity="0.3">?</text>`;
+    }
+  }
+
+  document.getElementById('bpSvg').innerHTML = svg;
+}
+
+// ═══════════════════════════════════════════════════
+// INTERACTION
+// ═══════════════════════════════════════════════════
+function selectChoice(id) {
+  if (answered) return;
+  selectedChoice = id;
+  document.querySelectorAll('.choice-btn').forEach(b => {
+    b.classList.remove('selected');
+    b.classList.add('disabled');
+  });
+  const btn = document.getElementById('cb-'+id);
+  btn.classList.add('selected');
+  btn.classList.remove('disabled');
+
+  document.getElementById('testBtn').textContent = '⚡ Test Your Circuit';
+  document.getElementById('testBtn').classList.add('visible');
+}
+
+function runTest() {
+  const stage = STAGES[currentStage];
+  answered = true;
+
+  if (stage.noChoice) {
+    // Intro stage — just show feedback
+    const fb = document.getElementById('feedbackPanel');
+    fb.innerHTML = stage.feedback;
+    fb.className = 'feedback-panel visible correct-fb fade-in';
+    showSim(stage.sim, stage.simNote);
+    document.getElementById('testBtn').classList.remove('visible');
+    document.getElementById('nextBtn').classList.add('visible');
+    return;
+  }
+
+  const isCorrect = selectedChoice === stage.correctChoice;
+  if (isCorrect) totalCorrect++; else totalWrong++;
+
+  // Mark buttons
+  stage.choices.forEach(c => {
+    const btn = document.getElementById('cb-'+c.id);
+    btn.classList.add('disabled');
+    btn.classList.remove('selected');
+    if (c.id === stage.correctChoice) btn.classList.add('correct');
+    if (c.id === selectedChoice && !isCorrect) btn.classList.add('wrong');
+  });
+
+  // Feedback
+  const fb = document.getElementById('feedbackPanel');
+  const fbText = isCorrect
+    ? (stage.feedback_correct || stage.feedback)
+    : (stage.feedback_wrong || stage.feedback);
+  fb.innerHTML = fbText;
+  fb.className = `feedback-panel visible ${isCorrect ? 'correct-fb' : 'wrong-fb'} fade-in`;
+
+  // Simulation
+  const simData = isCorrect ? stage.sim_correct : (stage.sim_wrong || stage.sim_correct);
+  const simNote = isCorrect ? stage.simNote_correct : (stage.simNote_wrong || stage.simNote_correct);
+  showSim(simData, simNote);
+
+  document.getElementById('testBtn').classList.remove('visible');
+  document.getElementById('nextBtn').classList.add('visible');
+}
+
+function showSim(data, note) {
+  if (!data) return;
+  const el = document.getElementById('simReadout');
+  const keys = Object.keys(data);
+  const labels = {
+    feedingDrive: 'Feeding Drive', pvn: 'PVN Activity', lh: 'LH Activity',
+    hunger: 'Hunger Neurons', satiety: 'Satiety Neurons', vmh: 'VMH Activity'
+  };
+  const colors = {
+    feedingDrive: '#facc15', pvn: '#22d3ee', lh: '#facc15',
+    hunger: '#fb923c', satiety: '#34d399', vmh: '#34d399'
+  };
+
+  let html = '';
+  for (const k of keys) {
+    const label = labels[k] || k;
+    const color = colors[k] || '#60a5fa';
+    const val = data[k];
+    html += `<div class="sim-row">
+      <span class="sim-label">${label}</span>
+      <div class="sim-bar"><div class="sim-fill" style="width:${val*100}%;background:${color};"></div></div>
+      <span class="sim-val" style="color:${color}">${(val*100).toFixed(0)}%</span>
+    </div>`;
+  }
+  if (note) html += `<div style="font-size:11px;color:var(--text-muted);margin-top:6px;line-height:1.5;font-style:italic;">${note}</div>`;
+
+  el.innerHTML = html;
+  el.classList.add('visible');
+
+  // Animate bars in
+  setTimeout(() => {
+    el.querySelectorAll('.sim-fill').forEach(f => {
+      const w = f.style.width;
+      f.style.width = '0%';
+      requestAnimationFrame(() => { f.style.width = w; });
+    });
+  }, 50);
+}
+
+function nextStage() {
+  currentStage++;
+  if (currentStage >= STAGES.length) {
+    showComplete();
+  } else {
+    renderProgress();
+    renderStage();
+  }
+}
+
+function showComplete() {
+  document.getElementById('buildArea').style.display = 'none';
+  const total = totalCorrect + totalWrong;
+  const pct = total > 0 ? Math.round((totalCorrect / total) * 100) : 100;
+  const msg = pct >= 80
+    ? "You understand the feeding circuit's logic — the double-negative, the brake system, and why each lesion produces a different phenotype. You're ready for the advanced demos."
+    : "Review the stages you missed. The key insight: hunger works by inhibiting the PVN (which inhibits the LH). Removing the brake on the brake = feeding.";
+
+  document.getElementById('completeScreen').innerHTML = `
+    <h2>🎉 Circuit Complete!</h2>
+    <div class="complete-score">${totalCorrect}/${total}</div>
+    <p style="font-size:13px;color:var(--text-muted);max-width:500px;margin:10px auto;line-height:1.6;">${msg}</p>
+    <div style="margin-top:14px;padding:12px 16px;background:var(--bg-surface);border:1px solid var(--border);border-radius:8px;max-width:500px;margin-left:auto;margin-right:auto;text-align:left;">
+      <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px;">The Circuit You Built</div>
+      <div style="font-size:12px;color:var(--text-muted);line-height:1.8;">
+        <strong style="color:#fb923c">Ghrelin + Taste</strong> → <strong>Hunger neurons</strong> (AgRP/NPY)<br>
+        <strong style="color:#34d399">Leptin, Insulin, CCK, Glucose</strong> → <strong>Satiety neurons</strong> (POMC/CART)<br>
+        Hunger neurons <span style="color:#f472b6">─ inhibit ─</span> PVN<br>
+        Satiety neurons <span style="color:#22d3ee">─ excite ─</span> PVN<br>
+        VMH <span style="color:#22d3ee">─ strengthens ─</span> PVN<br>
+        PVN <span style="color:#f472b6">─ inhibits ─</span> Lateral Hypothalamus<br>
+        LH → Orexin, Dopamine, Feeding Behavior
+      </div>
+    </div>
+    <br>
+    <button class="restart-btn" onclick="restart()">🔄 Try Again</button>
+    <p style="font-size:10px;color:var(--text-dim);margin-top:10px;">Now try the Hunger Circuit Simulator and Lesion Lab demos!</p>
+  `;
+  document.getElementById('completeScreen').classList.add('visible');
+  renderProgress();
+}
+
+function restart() {
+  currentStage = 0;
+  totalCorrect = 0;
+  totalWrong = 0;
+  renderProgress();
+  renderStage();
+  document.getElementById('completeScreen').classList.remove('visible');
+  document.getElementById('buildArea').style.display = 'flex';
+}
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+renderProgress();
+renderStage();
+</script>
+</body>
+</html>

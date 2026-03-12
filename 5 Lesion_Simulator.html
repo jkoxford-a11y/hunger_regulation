@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lesion Lab — Hypothalamic Lesion Simulator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=Outfit:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root {
+    --bg: #08090f;
+    --bg-surface: #0f1119;
+    --bg-card: #151821;
+    --bg-card-alt: #1a1e2b;
+    --border: #232838;
+    --border-focus: #3b4263;
+    --text: #dfe3ee;
+    --text-muted: #8b92ab;
+    --text-dim: #575e76;
+    --lh-color: #f59e0b;
+    --vmh-color: #a78bfa;
+    --pvn-color: #38bdf8;
+    --arcuate-color: #fb7185;
+    --sham-color: #6b7280;
+    --correct: #34d399;
+    --wrong: #f87171;
+    --accent: #c084fc;
+    --font-display: 'Playfair Display', Georgia, serif;
+    --font-body: 'Outfit', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    padding: 20px 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Header ── */
+  .lab-header {
+    text-align: center; margin-bottom: 20px;
+    position: relative;
+  }
+  .lab-header h1 {
+    font-family: var(--font-display);
+    font-size: 28px; font-weight: 700;
+    color: var(--text);
+    letter-spacing: 1px;
+  }
+  .lab-header .subtitle {
+    font-size: 13px; color: var(--text-dim);
+    margin-top: 4px; font-weight: 400;
+  }
+  .lab-badge {
+    display: inline-block; margin-top: 8px;
+    padding: 3px 12px; border-radius: 20px;
+    font-family: var(--font-mono); font-size: 10px;
+    font-weight: 600; text-transform: uppercase;
+    letter-spacing: 1.5px;
+    background: rgba(192,132,252,0.1);
+    border: 1px solid rgba(192,132,252,0.25);
+    color: var(--accent);
+  }
+
+  /* ── Mode Tabs ── */
+  .mode-tabs {
+    display: flex; justify-content: center; gap: 4px;
+    margin-bottom: 20px;
+  }
+  .mode-tab {
+    padding: 8px 20px; border-radius: 8px;
+    cursor: pointer; font-family: var(--font-body);
+    font-size: 13px; font-weight: 600;
+    background: var(--bg-card); border: 1px solid var(--border);
+    color: var(--text-muted); transition: all 0.25s;
+  }
+  .mode-tab:hover { border-color: var(--border-focus); color: var(--text); }
+  .mode-tab.active {
+    background: rgba(192,132,252,0.12);
+    border-color: var(--accent); color: var(--accent);
+  }
+
+  /* ── Layout ── */
+  .lab-layout {
+    display: flex; gap: 14px; max-width: 1100px;
+    margin: 0 auto; flex-wrap: wrap; justify-content: center;
+  }
+
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+  }
+
+  .section-label {
+    font-family: var(--font-mono); font-size: 10px;
+    font-weight: 600; color: var(--text-dim);
+    text-transform: uppercase; letter-spacing: 1.8px;
+    margin-bottom: 12px;
+  }
+
+  /* ── Lesion Selector (Explore mode) ── */
+  .panel-select { width: 220px; flex-shrink: 0; }
+
+  .lesion-option {
+    display: block; width: 100%; padding: 10px 12px;
+    margin-bottom: 8px; border-radius: 8px;
+    cursor: pointer; text-align: left;
+    background: var(--bg-surface); border: 1.5px solid var(--border);
+    transition: all 0.25s; position: relative; overflow: hidden;
+  }
+  .lesion-option:hover { border-color: var(--border-focus); }
+  .lesion-option.selected { border-width: 2px; }
+  .lesion-option .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    display: inline-block; margin-right: 8px;
+    vertical-align: middle; transition: box-shadow 0.3s;
+  }
+  .lesion-option.selected .dot { box-shadow: 0 0 8px currentColor; }
+  .lesion-option .name {
+    font-size: 13px; font-weight: 600; color: var(--text);
+    vertical-align: middle;
+  }
+  .lesion-option .region-desc {
+    font-size: 10px; color: var(--text-dim); margin-top: 3px;
+    margin-left: 18px; line-height: 1.4;
+  }
+  .lesion-option.selected .name { font-weight: 700; }
+
+  /* ── Phenotype Panel ── */
+  .panel-pheno { flex: 1; min-width: 360px; }
+
+  .pheno-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px; margin-bottom: 14px;
+  }
+
+  .pheno-metric {
+    background: var(--bg-surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px;
+    transition: all 0.4s;
+  }
+  .pheno-metric .metric-label {
+    font-family: var(--font-mono); font-size: 9px;
+    color: var(--text-dim); text-transform: uppercase;
+    letter-spacing: 1.2px; margin-bottom: 6px;
+  }
+  .pheno-metric .metric-bar {
+    height: 6px; background: var(--border); border-radius: 3px;
+    overflow: hidden; margin-bottom: 4px;
+  }
+  .pheno-metric .metric-fill {
+    height: 100%; border-radius: 3px;
+    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .pheno-metric .metric-desc {
+    font-size: 11px; color: var(--text-muted);
+    font-weight: 500; min-height: 16px;
+    transition: color 0.3s;
+  }
+
+  /* ── Meal Timeline ── */
+  .meal-timeline {
+    background: var(--bg-surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px; margin-bottom: 14px;
+  }
+  .timeline-label {
+    font-family: var(--font-mono); font-size: 9px;
+    color: var(--text-dim); text-transform: uppercase;
+    letter-spacing: 1.2px; margin-bottom: 8px;
+  }
+  .timeline-track {
+    position: relative; height: 60px;
+    background: var(--bg-card); border-radius: 6px;
+    overflow: hidden;
+  }
+  .timeline-hour-marks {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    display: flex; justify-content: space-between;
+    padding: 0 2px;
+  }
+  .hour-mark {
+    width: 1px; height: 100%;
+    background: var(--border); opacity: 0.4;
+  }
+  .timeline-hours {
+    display: flex; justify-content: space-between;
+    margin-top: 3px; padding: 0 2px;
+  }
+  .timeline-hours span {
+    font-family: var(--font-mono); font-size: 8px; color: var(--text-dim);
+  }
+  .meal-block {
+    position: absolute; bottom: 4px; border-radius: 3px;
+    transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity: 0.85;
+  }
+
+  /* ── Circuit Diagram ── */
+  .circuit-mini { margin-top: 14px; }
+  .circuit-mini svg { width: 100%; max-width: 480px; display: block; margin: 0 auto; }
+
+  /* ── Explanation ── */
+  .explanation {
+    margin-top: 12px; padding: 10px 14px;
+    background: var(--bg-surface); border: 1px solid var(--border);
+    border-radius: 8px; font-size: 12px; color: var(--text-muted);
+    line-height: 1.6; transition: all 0.3s;
+  }
+  .explanation strong { color: var(--text); font-weight: 600; }
+
+  /* ── Right Panel: Trends ── */
+  .panel-trends { width: 220px; flex-shrink: 0; }
+
+  .trend-chart {
+    background: var(--bg-surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px; margin-bottom: 10px;
+  }
+  .trend-label {
+    font-family: var(--font-mono); font-size: 9px;
+    color: var(--text-dim); text-transform: uppercase;
+    letter-spacing: 1.2px; margin-bottom: 8px;
+  }
+  .trend-svg { width: 100%; height: 60px; }
+
+  /* ── Quiz Mode ── */
+  .quiz-container { max-width: 800px; margin: 0 auto; }
+
+  .quiz-scenario {
+    padding: 20px; margin-bottom: 16px;
+    position: relative;
+  }
+  .quiz-scenario .scenario-num {
+    font-family: var(--font-mono); font-size: 10px;
+    color: var(--accent); text-transform: uppercase;
+    letter-spacing: 2px; margin-bottom: 6px;
+  }
+  .quiz-scenario .scenario-prompt {
+    font-family: var(--font-display); font-size: 17px;
+    font-weight: 600; color: var(--text); line-height: 1.5;
+    margin-bottom: 16px;
+  }
+
+  .quiz-choices {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 8px; margin-bottom: 16px;
+  }
+  .quiz-choice {
+    padding: 12px 14px; border-radius: 8px;
+    cursor: pointer; text-align: center;
+    background: var(--bg-surface); border: 1.5px solid var(--border);
+    font-family: var(--font-body); font-size: 13px;
+    font-weight: 600; color: var(--text-muted);
+    transition: all 0.25s;
+  }
+  .quiz-choice:hover:not(.disabled) {
+    border-color: var(--border-focus); color: var(--text);
+  }
+  .quiz-choice.correct {
+    border-color: var(--correct); color: var(--correct);
+    background: rgba(52,211,153,0.08);
+  }
+  .quiz-choice.wrong {
+    border-color: var(--wrong); color: var(--wrong);
+    background: rgba(248,113,113,0.06);
+  }
+  .quiz-choice.disabled { cursor: default; opacity: 0.5; }
+  .quiz-choice.highlight {
+    border-color: var(--correct); color: var(--correct);
+    background: rgba(52,211,153,0.08);
+  }
+
+  .quiz-feedback {
+    padding: 12px 16px; border-radius: 8px;
+    font-size: 12px; line-height: 1.6;
+    display: none; margin-bottom: 14px;
+  }
+  .quiz-feedback.visible { display: block; }
+  .quiz-feedback.correct-fb {
+    background: rgba(52,211,153,0.08);
+    border: 1px solid rgba(52,211,153,0.2);
+    color: var(--correct);
+  }
+  .quiz-feedback.wrong-fb {
+    background: rgba(248,113,113,0.06);
+    border: 1px solid rgba(248,113,113,0.2);
+    color: var(--wrong);
+  }
+
+  .quiz-next-btn {
+    display: none; padding: 10px 24px; border-radius: 8px;
+    cursor: pointer; font-family: var(--font-body);
+    font-size: 13px; font-weight: 600;
+    background: rgba(192,132,252,0.15); border: 1px solid var(--accent);
+    color: var(--accent); transition: all 0.2s;
+  }
+  .quiz-next-btn:hover { background: rgba(192,132,252,0.25); }
+  .quiz-next-btn.visible { display: inline-block; }
+
+  .quiz-score {
+    text-align: center; padding: 12px;
+    font-family: var(--font-mono); font-size: 12px;
+    color: var(--text-muted);
+  }
+  .quiz-score .big-score {
+    font-size: 36px; font-weight: 700;
+    color: var(--accent); display: block; margin: 4px 0;
+  }
+
+  /* ── Animations ── */
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .animate-in { animation: fadeSlideIn 0.4s ease-out forwards; }
+
+  /* ── Responsive ── */
+  @media (max-width: 768px) {
+    .lab-layout { flex-direction: column; align-items: center; }
+    .panel-select, .panel-trends { width: 100%; max-width: 400px; }
+    .panel-pheno { min-width: unset; width: 100%; max-width: 500px; }
+    .quiz-choices { grid-template-columns: 1fr; }
+  }
+
+
+  /* -- Signals Lab controls -- */
+  .signals-controls { width: 260px; flex-shrink: 0; }
+  .signals-outputs { flex: 1; min-width: 380px; }
+  .signals-side { width: 260px; flex-shrink: 0; }
+
+  .control-group { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .control-title { font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 10px; }
+  .control-row { margin-bottom: 10px; }
+  .control-row:last-child { margin-bottom: 0; }
+  .control-row label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .control-row .hint { font-size: 10px; font-weight: 500; color: var(--text-dim); line-height: 1.4; margin-top: 4px; }
+
+  input[type="range"].signal-slider { width: 100%; accent-color: var(--accent); }
+
+  .preset-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+  .preset-btn { padding: 8px 10px; border-radius: 8px; cursor: pointer; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-muted); font-size: 11px; font-weight: 700; transition: all 0.2s; }
+  .preset-btn:hover { border-color: var(--border-focus); color: var(--text); }
+  .preset-btn.primary { border-color: var(--accent); background: rgba(192,132,252,0.12); color: var(--accent); }
+
+  .signature-box { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .signature-box .sig-title { font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 8px; }
+  .signature-box .sig-main { font-size: 13px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
+  .signature-box .sig-sub { font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+
+  /* -- Footer credit -- */
+  .app-footer{ max-width: 1100px; margin: 14px auto 0 auto; padding: 10px 16px 18px 16px; text-align: center; font-family: var(--font-mono); font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-dim); opacity: 0.9; }
+</style>
+</head>
+<body>
+
+<div class="lab-header">
+  <h1>🔬 Lesion Lab</h1>
+  <p class="subtitle">Hypothalamic Lesion Simulator — 9.3 Hunger Regulation</p>
+  <div class="lab-badge">Exam Prep Mode</div>
+</div>
+
+<div class="mode-tabs">
+  <button class="mode-tab active" id="tab-explore" onclick="switchMode('explore')">🧪 Explore Lesions</button>
+  <button class="mode-tab" id="tab-quiz" onclick="switchMode('quiz')">🎯 Guess the Lesion</button>
+  <button class="mode-tab" id="tab-signals" onclick="switchMode('signals')">Gut->Brain Signals Lab</button>
+</div>
+
+<!-- ═══ EXPLORE MODE ═══ -->
+<div id="exploreMode">
+  <div class="lab-layout">
+    <!-- Left: Lesion Selector -->
+    <div class="panel-select">
+      <div class="card">
+        <div class="section-label">Select Lesion Site</div>
+        <div id="lesionButtons"></div>
+      </div>
+    </div>
+
+    <!-- Center: Phenotype -->
+    <div class="card panel-pheno" id="phenoPanel">
+      <div class="section-label">Observed Phenotype</div>
+      <div class="pheno-grid" id="phenoGrid"></div>
+
+      <div class="meal-timeline">
+        <div class="timeline-label">24-Hour Meal Pattern</div>
+        <div class="timeline-track" id="timelineTrack">
+          <div class="timeline-hour-marks" id="hourMarks"></div>
+        </div>
+        <div class="timeline-hours" id="timelineHours"></div>
+      </div>
+
+      <div class="circuit-mini">
+        <div class="section-label">Circuit State</div>
+        <svg viewBox="0 0 480 180" id="miniCircuit"></svg>
+      </div>
+
+      <div class="explanation" id="explanationText"></div>
+    </div>
+
+    <!-- Right: Trends -->
+    <div class="panel-trends">
+      <div class="card">
+        <div class="section-label">Longitudinal Trends</div>
+
+        <div class="trend-chart">
+          <div class="trend-label">Body Weight (weeks)</div>
+          <svg class="trend-svg" viewBox="0 0 180 60" id="weightTrend"></svg>
+        </div>
+
+        <div class="trend-chart">
+          <div class="trend-label">Insulin Level (weeks)</div>
+          <svg class="trend-svg" viewBox="0 0 180 60" id="insulinTrend"></svg>
+        </div>
+
+        <div class="trend-chart">
+          <div class="trend-label">Meal Count / Day</div>
+          <svg class="trend-svg" viewBox="0 0 180 60" id="mealCountTrend"></svg>
+        </div>
+
+        <div class="trend-chart">
+          <div class="trend-label">Avg Meal Size</div>
+          <svg class="trend-svg" viewBox="0 0 180 60" id="mealSizeTrend"></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ QUIZ MODE ═══ -->
+<div id="quizMode" style="display:none">
+  <div class="quiz-container">
+    <div class="quiz-score" id="quizScoreBar"></div>
+    <div class="card quiz-scenario" id="quizScenario"></div>
+  </div>
+</div>
+
+<!-- SIGNALS LAB MODE -->
+<div id="signalsMode" style="display:none">
+  <div class="lab-layout" id="signalsLayout"></div>
+</div>
+
+
+<script>
+// ═══════════════════════════════════════════════════
+// LESION DATA
+// ═══════════════════════════════════════════════════
+const LESIONS = {
+  sham: {
+    name: "Sham (Control)",
+    color: "#6b7280",
+    regionDesc: "No lesion — normal baseline behavior",
+    metrics: {
+      hungerBeforeMeals: { val: 0.5, desc: "Normal hunger cues" },
+      mealSize: { val: 0.5, desc: "Normal portions" },
+      mealFrequency: { val: 0.5, desc: "3–4 meals/day" },
+      bodyWeight: { val: 0.5, desc: "Stable" },
+      insulin: { val: 0.5, desc: "Normal cycling" },
+    },
+    meals: [
+      { start: 0.25, dur: 0.06, size: 0.5 },
+      { start: 0.5, dur: 0.06, size: 0.55 },
+      { start: 0.75, dur: 0.06, size: 0.5 },
+    ],
+    trends: {
+      weight:   [50,50,50,50,51,50,50,50,51,50],
+      insulin:  [50,50,50,50,50,50,50,50,50,50],
+      mealCount:[50,50,50,50,50,50,50,50,50,50],
+      mealSize: [50,50,50,50,50,50,50,50,50,50],
+    },
+    circuit: { arcuate: 1, pvn: 1, vmh: 1, lh: 1, lesionSite: null },
+    explanation: "<strong>Sham control:</strong> All hypothalamic regions intact. The arcuate nucleus integrates peripheral signals normally. The PVN inhibits the lateral hypothalamus at appropriate times, producing regular meal patterns with stable body weight and insulin cycling.",
+  },
+  lh: {
+    name: "Lateral Hypothalamus",
+    color: "#f59e0b",
+    regionDesc: "Feeding center — orexin, dopamine pathways, arousal",
+    metrics: {
+      hungerBeforeMeals: { val: 0.1, desc: "Almost no hunger drive" },
+      mealSize: { val: 0.15, desc: "Very small — picks at food" },
+      mealFrequency: { val: 0.2, desc: "Rarely initiates eating" },
+      bodyWeight: { val: 0.1, desc: "Severe weight loss" },
+      insulin: { val: 0.15, desc: "Very low" },
+    },
+    meals: [
+      { start: 0.45, dur: 0.03, size: 0.15 },
+    ],
+    trends: {
+      weight:   [50,42,35,28,22,18,15,13,12,11],
+      insulin:  [50,38,28,22,18,15,14,13,12,12],
+      mealCount:[50,30,20,18,15,15,15,15,15,15],
+      mealSize: [50,30,20,15,12,12,12,12,12,12],
+    },
+    circuit: { arcuate: 1, pvn: 1, vmh: 1, lh: 0, lesionSite: 'lh' },
+    explanation: "<strong>LH lesion:</strong> Destroys the feeding center. Without the lateral hypothalamus, orexin release ceases — the animal loses arousal, motivation, and food-seeking drive. Dopamine pathways through LH are severed, eliminating the rewarding quality of food. The animal barely eats, loses weight dramatically, and shows general underresponsiveness. Insulin drops because there's little glucose entering the system.",
+  },
+  vmh: {
+    name: "Ventromedial Hypothalamus",
+    color: "#a78bfa",
+    regionDesc: "Satiety modulator — enhances satiety signaling to PVN",
+    metrics: {
+      hungerBeforeMeals: { val: 0.75, desc: "Elevated — frequent hunger" },
+      mealSize: { val: 0.6, desc: "Slightly larger than normal" },
+      mealFrequency: { val: 0.9, desc: "Eats very frequently" },
+      bodyWeight: { val: 0.9, desc: "Rapid weight gain → obesity" },
+      insulin: { val: 0.85, desc: "Chronically elevated" },
+    },
+    meals: [
+      { start: 0.08, dur: 0.05, size: 0.6 },
+      { start: 0.2, dur: 0.05, size: 0.55 },
+      { start: 0.32, dur: 0.05, size: 0.6 },
+      { start: 0.45, dur: 0.05, size: 0.55 },
+      { start: 0.58, dur: 0.05, size: 0.6 },
+      { start: 0.7, dur: 0.05, size: 0.55 },
+      { start: 0.82, dur: 0.05, size: 0.6 },
+      { start: 0.93, dur: 0.04, size: 0.5 },
+    ],
+    trends: {
+      weight:   [50,56,63,70,76,81,85,88,90,92],
+      insulin:  [50,60,70,78,82,85,87,88,89,90],
+      mealCount:[50,65,78,85,88,90,90,90,90,90],
+      mealSize: [50,55,58,60,60,60,60,60,60,60],
+    },
+    circuit: { arcuate: 1, pvn: 0.6, vmh: 0, lh: 1, lesionSite: 'vmh' },
+    explanation: "<strong>VMH lesion:</strong> Disrupts satiety modulation. The VMH normally enhances the PVN's ability to inhibit the lateral hypothalamus. Without it, satiety signals are weakened — the animal feels hungry again soon after eating. The hallmark is <em>increased meal frequency</em> (not dramatically larger meals). Chronically elevated insulin drives glucose into storage as fat, producing rapid obesity. Note: the animal doesn't eat enormous meals — it just never stops feeling hungry for long.",
+  },
+  pvn: {
+    name: "Paraventricular Nucleus",
+    color: "#38bdf8",
+    regionDesc: "Integrator — inhibits LH; controls meal termination",
+    metrics: {
+      hungerBeforeMeals: { val: 0.65, desc: "Moderate–high" },
+      mealSize: { val: 0.95, desc: "Enormous — doesn't stop eating" },
+      mealFrequency: { val: 0.55, desc: "Near-normal frequency" },
+      bodyWeight: { val: 0.8, desc: "Significant weight gain" },
+      insulin: { val: 0.7, desc: "Elevated" },
+    },
+    meals: [
+      { start: 0.2, dur: 0.14, size: 0.95 },
+      { start: 0.55, dur: 0.14, size: 0.9 },
+      { start: 0.85, dur: 0.1, size: 0.85 },
+    ],
+    trends: {
+      weight:   [50,55,62,68,73,77,80,83,85,86],
+      insulin:  [50,55,62,67,70,72,74,75,75,75],
+      mealCount:[50,52,53,54,55,55,55,55,55,55],
+      mealSize: [50,70,82,90,93,95,95,95,95,95],
+    },
+    circuit: { arcuate: 1, pvn: 0, vmh: 1, lh: 1, lesionSite: 'pvn' },
+    explanation: "<strong>PVN lesion:</strong> Removes the brake on the lateral hypothalamus. Since the PVN normally inhibits the LH, destroying it means the LH runs unchecked. The hallmark is <em>dramatically increased meal size</em> — the animal initiates meals at roughly normal times but cannot stop eating. Especially pronounced for carbohydrate intake at the first meal of the active period. Stomach distension can reach dangerous levels (recall the bursting-stomach rat photo). Meal frequency stays relatively normal — the animal just can't terminate meals.",
+  },
+  arcuate: {
+    name: "Arcuate Nucleus",
+    color: "#fb7185",
+    regionDesc: "Integration hub — AgRP/NPY + POMC/CART neurons",
+    metrics: {
+      hungerBeforeMeals: { val: 0.35, desc: "Dysregulated — erratic" },
+      mealSize: { val: 0.65, desc: "Somewhat larger" },
+      mealFrequency: { val: 0.65, desc: "Somewhat increased" },
+      bodyWeight: { val: 0.7, desc: "Gradual weight gain" },
+      insulin: { val: 0.65, desc: "Moderately elevated" },
+    },
+    meals: [
+      { start: 0.1, dur: 0.08, size: 0.65 },
+      { start: 0.35, dur: 0.07, size: 0.6 },
+      { start: 0.55, dur: 0.08, size: 0.7 },
+      { start: 0.78, dur: 0.07, size: 0.6 },
+      { start: 0.92, dur: 0.05, size: 0.5 },
+    ],
+    trends: {
+      weight:   [50,53,57,61,64,67,69,71,72,73],
+      insulin:  [50,54,58,61,63,65,66,67,67,68],
+      mealCount:[50,55,60,63,65,65,65,65,65,65],
+      mealSize: [50,55,60,63,65,65,65,65,65,65],
+    },
+    circuit: { arcuate: 0, pvn: 0.4, vmh: 1, lh: 1, lesionSite: 'arcuate' },
+    explanation: "<strong>Arcuate nucleus lesion:</strong> Destroys both hunger (AgRP/NPY) and satiety (POMC/CART) neurons simultaneously. Without either population modulating the PVN, the system loses fine-grained control. The PVN receives less input overall — its tonic inhibition of the LH weakens. Eating becomes dysregulated: somewhat larger meals, somewhat more frequent, with gradual weight gain. The phenotype is less dramatic than a pure PVN or VMH lesion because both opposing signals are lost.",
+  },
+};
+
+const METRIC_LABELS = {
+  hungerBeforeMeals: { label: "Hunger Before Meals", icon: "🔥" },
+  mealSize:          { label: "Meal Size", icon: "🍽" },
+  mealFrequency:     { label: "Meal Frequency", icon: "⏱" },
+  bodyWeight:        { label: "Body Weight Trend", icon: "⚖️" },
+  insulin:           { label: "Insulin Level", icon: "💉" },
+};
+
+// ═══════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════
+let currentMode = 'explore';
+let selectedLesion = 'sham';
+
+// Quiz state
+let quizQuestions = [];
+let quizIndex = 0;
+let quizScore = 0;
+let quizAnswered = false;
+
+// ═══════════════════════════════════════════════════
+// MODE SWITCHING
+// ═══════════════════════════════════════════════════
+function switchMode(mode) {
+  currentMode = mode;
+  document.getElementById('tab-explore').classList.toggle('active', mode === 'explore');
+  document.getElementById('tab-quiz').classList.toggle('active', mode === 'quiz');
+  const sigTab = document.getElementById('tab-signals');
+  if (sigTab) sigTab.classList.toggle('active', mode === 'signals');
+
+  document.getElementById('exploreMode').style.display = mode === 'explore' ? 'block' : 'none';
+  document.getElementById('quizMode').style.display = mode === 'quiz' ? 'block' : 'none';
+  const sigMode = document.getElementById('signalsMode');
+  if (sigMode) sigMode.style.display = mode === 'signals' ? 'block' : 'none';
+
+  if (mode === 'quiz') initQuiz();
+  if (mode === 'signals') {
+    if (!document.getElementById('signalsPhenoGrid')) buildSignalsUI();
+    else renderSignals();
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// EXPLORE MODE
+// ═══════════════════════════════════════════════════
+function buildLesionButtons() {
+  const el = document.getElementById('lesionButtons');
+  let html = '';
+  for (const [key, data] of Object.entries(LESIONS)) {
+    html += `
+      <button class="lesion-option ${key === selectedLesion ? 'selected' : ''}"
+              id="lbtn-${key}" onclick="selectLesion('${key}')"
+              style="--lc:${data.color}; ${key === selectedLesion ? 'border-color:'+data.color+';' : ''}">
+        <span class="dot" style="background:${data.color}; color:${data.color};"></span>
+        <span class="name">${data.name}</span>
+        <div class="region-desc">${data.regionDesc}</div>
+      </button>`;
+  }
+  el.innerHTML = html;
+}
+
+function selectLesion(key) {
+  selectedLesion = key;
+  // Update button styles
+  document.querySelectorAll('.lesion-option').forEach(b => {
+    b.classList.remove('selected');
+    b.style.borderColor = '';
+  });
+  const btn = document.getElementById('lbtn-'+key);
+  btn.classList.add('selected');
+  btn.style.borderColor = LESIONS[key].color;
+  renderExplore();
+}
+
+function renderExplore() {
+  const data = LESIONS[selectedLesion];
+  const color = data.color;
+
+  // Phenotype metrics
+  const gridEl = document.getElementById('phenoGrid');
+  let gridHtml = '';
+  for (const [mKey, mInfo] of Object.entries(METRIC_LABELS)) {
+    const m = data.metrics[mKey];
+    const barColor = m.val > 0.65 ? '#f87171' : m.val < 0.35 ? '#38bdf8' : '#94a3b8';
+    gridHtml += `
+      <div class="pheno-metric animate-in">
+        <div class="metric-label">${mInfo.icon} ${mInfo.label}</div>
+        <div class="metric-bar"><div class="metric-fill" style="width:${m.val*100}%;background:${barColor};"></div></div>
+        <div class="metric-desc">${m.desc}</div>
+      </div>`;
+  }
+  gridEl.innerHTML = gridHtml;
+
+  // Meal timeline
+  renderTimeline(data);
+
+  // Mini circuit
+  renderMiniCircuit(data);
+
+  // Trends
+  renderTrend('weightTrend', data.trends.weight, color);
+  renderTrend('insulinTrend', data.trends.insulin, color);
+  renderTrend('mealCountTrend', data.trends.mealCount, color);
+  renderTrend('mealSizeTrend', data.trends.mealSize, color);
+
+  // Explanation
+  document.getElementById('explanationText').innerHTML = data.explanation;
+}
+
+function renderTimeline(data) {
+  const track = document.getElementById('timelineTrack');
+  // Clear old meals
+  track.querySelectorAll('.meal-block').forEach(e => e.remove());
+
+  // Hour marks
+  let marksHtml = '';
+  for (let i = 0; i < 25; i++) marksHtml += '<div class="hour-mark"></div>';
+  document.getElementById('hourMarks').innerHTML = marksHtml;
+
+  // Hour labels
+  let hoursHtml = '';
+  for (let h = 0; h <= 24; h += 4) {
+    hoursHtml += `<span>${h.toString().padStart(2,'0')}:00</span>`;
+  }
+  document.getElementById('timelineHours').innerHTML = hoursHtml;
+
+  // Meal blocks
+  for (const meal of data.meals) {
+    const block = document.createElement('div');
+    block.className = 'meal-block';
+    const height = Math.max(8, meal.size * 48);
+    block.style.cssText = `
+      left: ${meal.start * 100}%;
+      width: ${meal.dur * 100}%;
+      height: ${height}px;
+      background: ${data.color};
+    `;
+    track.appendChild(block);
+  }
+}
+
+function renderMiniCircuit(data) {
+  const svg = document.getElementById('miniCircuit');
+  const c = data.circuit;
+  const lesionColor = '#dc2626';
+
+  const nodes = [
+    { id: 'arcuate', label: 'Arcuate\nNucleus', x: 40, y: 70, w: 100, h: 50, act: c.arcuate },
+    { id: 'pvn', label: 'PVN', x: 190, y: 30, w: 80, h: 40, act: c.pvn },
+    { id: 'vmh', label: 'VMH', x: 190, y: 110, w: 80, h: 40, act: c.vmh },
+    { id: 'lh', label: 'Lateral\nHyp.', x: 320, y: 65, w: 90, h: 50, act: c.lh },
+    { id: 'feed', label: 'Feeding\nBehavior', x: 430, y: 70, w: 50, h: 40, act: c.lh },
+  ];
+
+  const connections = [
+    { from: 'arcuate', to: 'pvn', type: 'both', label: '+/−' },
+    { from: 'vmh', to: 'pvn', type: 'exc', label: '+' },
+    { from: 'pvn', to: 'lh', type: 'inh', label: '−' },
+    { from: 'lh', to: 'feed', type: 'exc', label: '' },
+  ];
+
+  let html = '';
+
+  // Draw connections
+  for (const conn of connections) {
+    const fromN = nodes.find(n => n.id === conn.from);
+    const toN = nodes.find(n => n.id === conn.to);
+    const x1 = fromN.x + fromN.w;
+    const y1 = fromN.y + fromN.h / 2;
+    const x2 = toN.x;
+    const y2 = toN.y + toN.h / 2;
+
+    const srcAlive = fromN.act > 0;
+    const tgtAlive = toN.act > 0;
+    const active = srcAlive && tgtAlive;
+    const opacity = active ? 0.6 : 0.15;
+    const isInh = conn.type === 'inh';
+    const color = isInh ? '#f472b6' : conn.type === 'both' ? '#94a3b8' : '#22d3ee';
+
+    html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="1.5" opacity="${opacity}" ${isInh ? 'stroke-dasharray="4,3"' : ''}/>`;
+
+    if (conn.label) {
+      const mx = (x1+x2)/2, my = (y1+y2)/2 - 8;
+      html += `<text x="${mx}" y="${my}" text-anchor="middle" fill="${color}" font-family="var(--font-mono)" font-size="9" opacity="${opacity}">${conn.label}</text>`;
+    }
+  }
+
+  // Draw nodes
+  for (const n of nodes) {
+    const isLesioned = c.lesionSite === n.id;
+    const alive = n.act > 0;
+    const nodeColor = isLesioned ? lesionColor : (alive ? data.color : '#3b4263');
+    const fillOpacity = isLesioned ? '15' : (alive ? '20' : '08');
+    const textOpacity = isLesioned ? 0.5 : (alive ? 1 : 0.3);
+    const borderOpacity = isLesioned ? '88' : (alive ? '66' : '22');
+
+    html += `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="6" fill="${nodeColor}${fillOpacity}" stroke="${nodeColor}${borderOpacity}" stroke-width="${isLesioned ? 2 : 1}" ${isLesioned ? 'stroke-dasharray="3,2"' : ''}/>`;
+
+    if (isLesioned) {
+      html += `<line x1="${n.x+3}" y1="${n.y+3}" x2="${n.x+n.w-3}" y2="${n.y+n.h-3}" stroke="${lesionColor}" stroke-width="1.5" opacity="0.5"/>`;
+      html += `<line x1="${n.x+n.w-3}" y1="${n.y+3}" x2="${n.x+3}" y2="${n.y+n.h-3}" stroke="${lesionColor}" stroke-width="1.5" opacity="0.5"/>`;
+    }
+
+    const lines = n.label.split('\n');
+    const lineH = 12;
+    const startY = n.y + n.h/2 - (lines.length - 1) * lineH / 2;
+    for (let i = 0; i < lines.length; i++) {
+      html += `<text x="${n.x + n.w/2}" y="${startY + i * lineH}" text-anchor="middle" dominant-baseline="central" fill="${isLesioned ? lesionColor : 'var(--text)'}" font-family="var(--font-body)" font-size="10" font-weight="600" opacity="${textOpacity}">${lines[i]}</text>`;
+    }
+  }
+
+  svg.innerHTML = html;
+}
+
+function renderTrend(svgId, values, color) {
+  const svg = document.getElementById(svgId);
+  const w = 180, h = 60, pad = 8;
+  const n = values.length;
+  const xStep = (w - pad*2) / (n - 1);
+
+  // Normalize 0–100 range
+  let points = values.map((v, i) => {
+    const x = pad + i * xStep;
+    const y = h - pad - (v / 100) * (h - pad * 2);
+    return `${x},${y}`;
+  });
+
+  // Baseline at 50
+  const baseY = h - pad - (50 / 100) * (h - pad * 2);
+
+  let html = '';
+  // Baseline
+  html += `<line x1="${pad}" y1="${baseY}" x2="${w-pad}" y2="${baseY}" stroke="var(--border)" stroke-width="0.5" stroke-dasharray="3,3"/>`;
+  html += `<text x="${w-pad+2}" y="${baseY}" font-size="7" fill="var(--text-dim)" font-family="var(--font-mono)" dominant-baseline="central">norm</text>`;
+
+  // Area under curve
+  const areaPoints = `${pad},${baseY} ${points.join(' ')} ${pad + (n-1)*xStep},${baseY}`;
+  html += `<polygon points="${areaPoints}" fill="${color}" opacity="0.08"/>`;
+
+  // Line
+  html += `<polyline points="${points.join(' ')}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+  // Dots
+  values.forEach((v, i) => {
+    const x = pad + i * xStep;
+    const y = h - pad - (v / 100) * (h - pad * 2);
+    if (i === 0 || i === n-1) {
+      html += `<circle cx="${x}" cy="${y}" r="2.5" fill="${color}"/>`;
+    }
+  });
+
+  // Arrow indicator
+  const last = values[n-1];
+  const first = values[0];
+  if (Math.abs(last - first) > 5) {
+    const arrow = last > first ? '▲' : '▼';
+    const arrowColor = last > first ? '#f87171' : '#38bdf8';
+    html += `<text x="${pad + (n-1)*xStep + 8}" y="${h - pad - (last/100)*(h-pad*2)}" font-size="8" fill="${arrowColor}" font-family="var(--font-body)" dominant-baseline="central">${arrow}</text>`;
+  }
+
+  svg.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════
+// QUIZ MODE
+// ═══════════════════════════════════════════════════
+const QUIZ_SCENARIOS = [
+  {
+    prompt: "A rat stops initiating meals, barely touches food, and loses weight rapidly. It shows general underarousal and low insulin. Which lesion site produces this phenotype?",
+    answer: "lh",
+    feedback: "The lateral hypothalamus drives food-seeking behavior through orexin and dopamine. Destroying it eliminates both the motivation to eat and the arousal to pursue food.",
+  },
+  {
+    prompt: "After surgery, a rat eats meals at roughly normal times, but each meal is enormous — it fills its stomach nearly to bursting. Carbohydrate intake is especially elevated at the first meal. Which region was lesioned?",
+    answer: "pvn",
+    feedback: "The PVN is the brake on the lateral hypothalamus. Without it, meals start normally but the animal cannot stop eating. The key distinction from VMH: meal frequency is near-normal, but meal SIZE is dramatically increased.",
+  },
+  {
+    prompt: "A rat begins eating many more meals per day than controls. Individual meals aren't dramatically larger, but the animal eats again shortly after finishing. It gains weight quickly and insulin levels are chronically high.",
+    answer: "vmh",
+    feedback: "VMH lesions disrupt satiety modulation. Hunger returns too quickly after each meal, so the animal eats more often. The hallmark is increased FREQUENCY, not massive individual meals — this is what distinguishes VMH from PVN lesions.",
+  },
+  {
+    prompt: "Lab Case #4: After a bilateral hypothalamic lesion, the animal's eating pattern becomes erratic. Both meal size and frequency increase somewhat, but neither is as extreme as other lesion cases. Weight gain is gradual.",
+    answer: "arcuate",
+    feedback: "Destroying the arcuate nucleus eliminates both AgRP/NPY (hunger) and POMC/CART (satiety) neurons simultaneously. Neither signal reaches the PVN, so regulation becomes imprecise but not catastrophically disrupted in one direction.",
+  },
+  {
+    prompt: "You observe a rat with very low orexin levels, decreased dopamine activity in reward pathways, and almost no salivation response to food odors. Body weight is dropping. Where is the damage?",
+    answer: "lh",
+    feedback: "Orexin is produced by the lateral hypothalamus. The LH also controls taste responsiveness, salivation, and dopamine-mediated food reward. This cluster of symptoms — low orexin, low dopamine, absent sensory responses — points squarely to LH damage.",
+  },
+  {
+    prompt: "A genetically modified mouse has no functional melanocortin receptors in the PVN region. Predict the phenotype based on what you know about the circuit.",
+    answer: "pvn",
+    feedback: "Melanocortin is the excitatory signal from POMC/CART (satiety) neurons to the PVN. Without functional receptors, the PVN can't receive satiety signals from the arcuate — functionally similar to a PVN lesion. Result: increased meal size, difficulty terminating meals.",
+  },
+  {
+    prompt: "Post-surgery, a rat's daily food intake increases by 30%. When you track individual meals, you find 7–8 meals per day instead of the normal 3–4, but each meal is only slightly larger than normal. Insulin is chronically elevated.",
+    answer: "vmh",
+    feedback: "The doubled meal frequency with only modest size increases is the VMH signature. The VMH normally strengthens satiety signaling to the PVN — without it, the 'full' signal fades too quickly, and the animal starts another meal shortly after finishing the last one.",
+  },
+  {
+    prompt: "After the lesion, the rat shows decreased responsiveness to both ghrelin injections and leptin injections. Neither hunger-promoting nor satiety-promoting hormones have their normal effect. Where is the damage?",
+    answer: "arcuate",
+    feedback: "Ghrelin activates AgRP/NPY neurons and leptin activates POMC/CART neurons — both populations live in the arcuate nucleus. If the animal doesn't respond to either hormone, the arcuate integration hub has been destroyed.",
+  },
+];
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function initQuiz() {
+  quizQuestions = shuffleArray(QUIZ_SCENARIOS);
+  quizIndex = 0;
+  quizScore = 0;
+  quizAnswered = false;
+  renderQuizQuestion();
+}
+
+function renderQuizQuestion() {
+  if (quizIndex >= quizQuestions.length) {
+    renderQuizComplete();
+    return;
+  }
+
+  const q = quizQuestions[quizIndex];
+  const el = document.getElementById('quizScenario');
+
+  // Score bar
+  document.getElementById('quizScoreBar').innerHTML = `
+    Question <strong>${quizIndex + 1}</strong> of ${quizQuestions.length}
+    &nbsp;·&nbsp; Score: <strong>${quizScore}</strong>/${quizIndex}
+  `;
+
+  const choices = ['lh', 'vmh', 'pvn', 'arcuate'];
+
+  el.innerHTML = `
+    <div class="scenario-num">Lab Case #${quizIndex + 1}</div>
+    <div class="scenario-prompt">${q.prompt}</div>
+    <div class="quiz-choices" id="quizChoices">
+      ${choices.map(c => `
+        <button class="quiz-choice" id="qc-${c}" onclick="submitAnswer('${c}')">
+          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${LESIONS[c].color};margin-right:6px;vertical-align:middle;"></span>
+          ${LESIONS[c].name}
+        </button>
+      `).join('')}
+    </div>
+    <div class="quiz-feedback" id="quizFeedback"></div>
+    <div style="text-align:center">
+      <button class="quiz-next-btn" id="quizNextBtn" onclick="nextQuestion()">Next Question →</button>
+    </div>
+  `;
+
+  quizAnswered = false;
+}
+
+function submitAnswer(choice) {
+  if (quizAnswered) return;
+  quizAnswered = true;
+
+  const q = quizQuestions[quizIndex];
+  const isCorrect = choice === q.answer;
+  if (isCorrect) quizScore++;
+
+  // Mark buttons
+  const choices = ['lh', 'vmh', 'pvn', 'arcuate'];
+  choices.forEach(c => {
+    const btn = document.getElementById('qc-' + c);
+    btn.classList.add('disabled');
+    if (c === q.answer) btn.classList.add(isCorrect ? 'correct' : 'highlight');
+    if (c === choice && !isCorrect) btn.classList.add('wrong');
+  });
+
+  // Feedback
+  const fb = document.getElementById('quizFeedback');
+  fb.className = `quiz-feedback visible ${isCorrect ? 'correct-fb' : 'wrong-fb'}`;
+  fb.innerHTML = isCorrect
+    ? `✅ <strong>Correct!</strong> ${q.feedback}`
+    : `❌ <strong>Not quite.</strong> The answer is <strong>${LESIONS[q.answer].name}</strong>. ${q.feedback}`;
+
+  // Show next button
+  document.getElementById('quizNextBtn').classList.add('visible');
+
+  // Update score bar
+  document.getElementById('quizScoreBar').innerHTML = `
+    Question <strong>${quizIndex + 1}</strong> of ${quizQuestions.length}
+    &nbsp;·&nbsp; Score: <strong>${quizScore}</strong>/${quizIndex + 1}
+  `;
+}
+
+function nextQuestion() {
+  quizIndex++;
+  renderQuizQuestion();
+}
+
+function renderQuizComplete() {
+  const pct = Math.round((quizScore / quizQuestions.length) * 100);
+  const msg = pct === 100 ? "Perfect! You've mastered the feeding circuit."
+    : pct >= 75 ? "Strong performance! You can distinguish the key lesion phenotypes."
+    : pct >= 50 ? "Getting there. Focus on the meal SIZE vs. meal FREQUENCY distinction."
+    : "Keep studying! Review the circuit: Arcuate → PVN → LH, and what each lesion removes.";
+
+  document.getElementById('quizScoreBar').innerHTML = '';
+  document.getElementById('quizScenario').innerHTML = `
+    <div style="text-align:center; padding: 20px 0;">
+      <div class="scenario-num">Lab Complete</div>
+      <div class="quiz-score">
+        <span class="big-score">${quizScore}/${quizQuestions.length}</span>
+        ${pct}%
+      </div>
+      <p style="font-size:13px; color:var(--text-muted); margin: 12px 0; line-height:1.6; max-width:500px; display:inline-block;">${msg}</p>
+      <br>
+      <button class="quiz-next-btn visible" onclick="initQuiz()" style="margin-top:12px">🔄 Try Again (Reshuffled)</button>
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+
+
+// =========================================================
+// GUT-BRAIN SIGNALS LAB (Study Mode)
+// =========================================================
+
+const SIGNAL_PRESETS = {
+  baseline:   { taste:50, distension:50, cck:50, glp1:50, glucose:50, insulin:50, leptin:50, leptinSensitivity:80, ghrelin:50 },
+  fasting:    { taste:35, distension:10, cck:10, glp1:10, glucose:25, insulin:20, leptin:35, leptinSensitivity:80, ghrelin:85 },
+  bigMeal:    { taste:60, distension:85, cck:75, glp1:70, glucose:70, insulin:75, leptin:55, leptinSensitivity:80, ghrelin:20 },
+  leptResist: { taste:55, distension:45, cck:45, glp1:45, glucose:55, insulin:60, leptin:85, leptinSensitivity:25, ghrelin:55 },
+  glp1Boost:  { taste:50, distension:55, cck:55, glp1:90, glucose:55, insulin:55, leptin:55, leptinSensitivity:80, ghrelin:40 },
+  highInsLowG:{ taste:55, distension:45, cck:40, glp1:40, glucose:30, insulin:85, leptin:55, leptinSensitivity:70, ghrelin:60 }
+};
+
+let SIGNALS = { ...SIGNAL_PRESETS.baseline };
+
+function clamp01(x){ return Math.max(0, Math.min(1, x)); }
+function n(v){ return clamp01(v/100); }
+
+function computeDrives(S){
+  const taste = n(S.taste), dist = n(S.distension), cck = n(S.cck), glp1 = n(S.glp1);
+  const insulin = n(S.insulin), glucose = n(S.glucose), leptin = n(S.leptin), leptSens = n(S.leptinSensitivity), ghrelin = n(S.ghrelin);
+  const leptinEff = leptin * leptSens;
+
+  const hungerDrive = 0.45*ghrelin + 0.20*taste + 0.15*(1-glucose) + 0.20*(insulin*(1-glucose));
+  const satietyDrive = 0.30*dist + 0.18*cck + 0.18*glp1 + 0.20*leptinEff + 0.14*insulin;
+
+  return { hungerDrive: clamp01(hungerDrive), satietyDrive: clamp01(satietyDrive) };
+}
+
+function computeMetricsFromDrives(drives, S){
+  const hunger = drives.hungerDrive, satiety = drives.satietyDrive;
+  const mealSize = clamp01(0.25 + 0.80*hunger*(1-satiety));
+  const mealFrequency = clamp01(0.20 + 0.70*hunger + 0.20*(n(S.insulin)*(1-n(S.glucose))));
+  const net = clamp01(hunger - satiety + 0.5);
+  const bodyWeight = clamp01(0.30 + 0.65*(net-0.5) + 0.15*mealFrequency + 0.10*mealSize);
+  const insulin = clamp01(0.85*n(S.insulin) + 0.15*mealSize);
+  return { hungerBeforeMeals:hunger, mealSize, mealFrequency, bodyWeight, insulin };
+}
+
+function feedingSignature(metrics){
+  const size=metrics.mealSize, freq=metrics.mealFrequency, hunger=metrics.hungerBeforeMeals;
+  if(hunger<0.25 && freq<0.30) return {primary:'INITIATION', label:'Failure to initiate meals', resembles:'LH-style'};
+  const sizeDelta=Math.abs(size-0.5), freqDelta=Math.abs(freq-0.5);
+  if(sizeDelta>freqDelta) return {primary:'SIZE', label:'Primarily meal SIZE change', resembles:'PVN-style'};
+  return {primary:'FREQUENCY', label:'Primarily meal FREQUENCY change', resembles:'VMH-style'};
+}
+
+function generateMeals(mealFreq, mealSize){
+  const count=Math.round(2+mealFreq*7);
+  const startWindow=6/24, endWindow=22/24, window=endWindow-startWindow;
+  const meals=[];
+  for(let i=0;i<count;i++){
+    const jitter=(Math.random()-0.5)*0.03;
+    const start=clamp01(startWindow+(i/count)*window+jitter);
+    const dur=Math.min(0.03+0.10*mealSize, 0.16);
+    const size=clamp01(0.25+0.75*mealSize);
+    meals.push({start,dur,size});
+  }
+  return meals;
+}
+
+function makeTrendFromLevel(level01){
+  const base=50, slope=(level01-0.5)*35;
+  const vals=[];
+  for(let i=0;i<10;i++) vals.push(Math.max(0,Math.min(100, base+(i/9)*slope+(Math.random()-0.5)*2)));
+  return vals;
+}
+
+const SIGNAL_METRIC_LABELS={
+  hungerBeforeMeals:{label:'Hunger Before Meals',icon:'H'},
+  mealSize:{label:'Meal Size',icon:'S'},
+  mealFrequency:{label:'Meal Frequency',icon:'F'},
+  bodyWeight:{label:'Body Weight Trend',icon:'W'},
+  insulin:{label:'Insulin Level',icon:'I'}
+};
+
+function renderMetricsGridTo(elId, metrics){
+  const gridEl=document.getElementById(elId);
+  let html='';
+  for(const [mKey,mInfo] of Object.entries(SIGNAL_METRIC_LABELS)){
+    const val=metrics[mKey];
+    const barColor=val>0.65?'#f87171':val<0.35?'#38bdf8':'#94a3b8';
+    html += `<div class="pheno-metric animate-in"><div class="metric-label">${mInfo.icon} ${mInfo.label}</div><div class="metric-bar"><div class="metric-fill" style="width:${val*100}%;background:${barColor};"></div></div><div class="metric-desc"> </div></div>`;
+  }
+  gridEl.innerHTML=html;
+}
+
+function renderTimelineTo(trackId,hourMarksId,hourLabelsId,meals,color){
+  const track=document.getElementById(trackId);
+  track.querySelectorAll('.meal-block').forEach(e=>e.remove());
+  let marksHtml='';
+  for(let i=0;i<25;i++) marksHtml+='<div class="hour-mark"></div>';
+  document.getElementById(hourMarksId).innerHTML=marksHtml;
+  let hoursHtml='';
+  for(let h=0;h<=24;h+=4) hoursHtml+=`<span>${h.toString().padStart(2,'0')}:00</span>`;
+  document.getElementById(hourLabelsId).innerHTML=hoursHtml;
+  for(const meal of meals){
+    const block=document.createElement('div');
+    block.className='meal-block';
+    const height=Math.max(8, meal.size*48);
+    block.style.cssText=`left:${meal.start*100}%;width:${meal.dur*100}%;height:${height}px;background:${color};`;
+    track.appendChild(block);
+  }
+}
+
+function renderTrendTo(svgId, values, color){
+  const svg=document.getElementById(svgId);
+  const w=180,h=60,pad=8;
+  const nPts=values.length;
+  const xStep=(w-pad*2)/(nPts-1);
+  const pts=values.map((v,i)=>{
+    const x=pad+i*xStep; const y=h-pad-(v/100)*(h-pad*2); return `${x},${y}`;
+  });
+  const baseY=h-pad-(50/100)*(h-pad*2);
+  svg.innerHTML=`<line x1="${pad}" y1="${baseY}" x2="${w-pad}" y2="${baseY}" stroke="var(--border)" stroke-width="0.5" stroke-dasharray="3,3"></line><polygon points="${pad},${baseY} ${pts.join(' ')} ${pad+(nPts-1)*xStep},${baseY}" fill="${color}" opacity="0.08"></polygon><polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></polyline>`;
+}
+
+const EXPLAIN={
+  systemsAnchor:'No single hunger switch: multiple overlapping signals converge to shape meal size and frequency.',
+};
+
+function buildSignalsExplanation(S, drives, metrics){
+  const sig=feedingSignature(metrics);
+  return `<strong>What's driving this pattern?</strong><br>${EXPLAIN.systemsAnchor}<br><br><strong>Feeding signature:</strong> ${sig.label} (${sig.resembles})<br><strong>Hunger vs Satiety:</strong> hunger=${drives.hungerDrive.toFixed(2)} satiety=${drives.satietyDrive.toFixed(2)}`;
+}
+
+function sliderRow(key,label,hint){
+  return `<div class="control-row"><label><span>${label}</span><span id="sig_${key}_val" style="color:var(--text-dim);font-weight:800;">50</span></label><input class="signal-slider" type="range" min="0" max="100" step="1" id="sig_${key}" /><div class="hint">${hint}</div></div>`;
+}
+
+function buildSignalsUI(){
+  const host=document.getElementById('signalsLayout');
+  if(!host) return;
+  host.innerHTML=`
+    <div class="signals-controls"><div class="card"><div class="section-label">Gut->Brain Signal Controls</div>
+      <div class="control-group"><div class="control-title">Presets</div><div class="preset-bar">
+        <button class="preset-btn primary" onclick="applyPreset('baseline')">Baseline</button>
+        <button class="preset-btn" onclick="applyPreset('fasting')">Fasting</button>
+        <button class="preset-btn" onclick="applyPreset('bigMeal')">Big Meal</button>
+        <button class="preset-btn" onclick="applyPreset('leptResist')">Leptin Resistance</button>
+        <button class="preset-btn" onclick="applyPreset('glp1Boost')">GLP-1 Boost</button>
+        <button class="preset-btn" onclick="applyPreset('highInsLowG')">High Insulin + Low Glucose</button>
+      </div></div>
+      <div class="control-group"><div class="control-title">Oral & Mechanical</div>${sliderRow('taste','Taste / Oral Stimulation','Motivates eating but does not guarantee satiety.')}${sliderRow('distension','Stomach Distension','Strong meal-termination cue via gut-brain signaling.')}</div>
+      <div class="control-group"><div class="control-title">Gut Hormones</div>${sliderRow('cck','CCK','Short-term satiation / meal termination.')}${sliderRow('glp1','GLP-1','Satiety; slows gastric emptying; drug target.')}</div>
+      <div class="control-group"><div class="control-title">Fuel Availability</div>${sliderRow('glucose','Blood Glucose','Low glucose increases hunger drive.')}${sliderRow('insulin','Insulin Level','High insulin with low glucose can speed hunger return.')}</div>
+      <div class="control-group"><div class="control-title">Long-term stores</div>${sliderRow('leptin','Leptin Level','Higher leptin usually signals higher energy stores.')}${sliderRow('leptinSensitivity','Leptin Sensitivity','Low sensitivity equals leptin resistance.')}${sliderRow('ghrelin','Ghrelin','Hunger signal that rises with deprivation.')}</div>
+    </div></div>
+
+    <div class="card signals-outputs"><div class="section-label">Predicted Feeding Pattern</div><div class="pheno-grid" id="signalsPhenoGrid"></div>
+      <div class="meal-timeline"><div class="timeline-label">24-Hour Meal Pattern</div><div class="timeline-track" id="signalsTimelineTrack"><div class="timeline-hour-marks" id="signalsHourMarks"></div></div><div class="timeline-hours" id="signalsTimelineHours"></div></div>
+    </div>
+
+    <div class="signals-side"><div class="card"><div class="section-label">Study Support</div>
+      <div class="signature-box"><div class="sig-title">Feeding Signature Detector</div><div class="sig-main" id="signalsSigMain">-</div><div class="sig-sub" id="signalsSigSub">Adjust signals to see whether size, frequency, or initiation changes most.</div></div>
+      <div style="text-align:center; margin-bottom: 10px;"><button class="quiz-next-btn visible" id="copyStudyBtn" onclick="copyStudySummary()">Copy Study Summary</button><div id="copyStudyStatus" style="margin-top:6px;font-size:10px;color:var(--text-dim);display:none;">Copied!</div></div>
+      <div class="trend-chart"><div class="trend-label">Body Weight (weeks)</div><svg class="trend-svg" viewBox="0 0 180 60" id="signalsWeightTrend"></svg></div>
+      <div class="trend-chart"><div class="trend-label">Insulin Level (weeks)</div><svg class="trend-svg" viewBox="0 0 180 60" id="signalsInsulinTrend"></svg></div>
+      <div class="trend-chart"><div class="trend-label">Meal Count / Day</div><svg class="trend-svg" viewBox="0 0 180 60" id="signalsMealCountTrend"></svg></div>
+      <div class="trend-chart"><div class="trend-label">Avg Meal Size</div><svg class="trend-svg" viewBox="0 0 180 60" id="signalsMealSizeTrend"></svg></div>
+      <div class="explanation" id="signalsExplanationText"></div>
+    </div></div>
+  `;
+
+  for(const key of Object.keys(SIGNALS)){
+    const slider=document.getElementById(`sig_${key}`);
+    const out=document.getElementById(`sig_${key}_val`);
+    if(!slider||!out) continue;
+    slider.value=SIGNALS[key];
+    out.textContent=SIGNALS[key];
+    slider.addEventListener('input',(e)=>{SIGNALS[key]=Number(e.target.value); out.textContent=SIGNALS[key]; renderSignals();});
+  }
+  renderSignals();
+}
+
+function applyPreset(name){
+  SIGNALS={...SIGNAL_PRESETS[name]};
+  for(const key of Object.keys(SIGNALS)){
+    const slider=document.getElementById(`sig_${key}`);
+    const out=document.getElementById(`sig_${key}_val`);
+    if(slider) slider.value=SIGNALS[key];
+    if(out) out.textContent=SIGNALS[key];
+  }
+  renderSignals();
+}
+
+function renderSignals(){
+  const drives=computeDrives(SIGNALS);
+  const metrics=computeMetricsFromDrives(drives,SIGNALS);
+  renderMetricsGridTo('signalsPhenoGrid', metrics);
+  const meals=generateMeals(metrics.mealFrequency, metrics.mealSize);
+  renderTimelineTo('signalsTimelineTrack','signalsHourMarks','signalsTimelineHours', meals, '#c084fc');
+  const sig=feedingSignature(metrics);
+  const sigMain=document.getElementById('signalsSigMain');
+  const sigSub=document.getElementById('signalsSigSub');
+  if(sigMain) sigMain.textContent=sig.label;
+  if(sigSub) sigSub.textContent=`Primary change: ${sig.primary}. Resembles: ${sig.resembles}.`;
+  renderTrendTo('signalsWeightTrend', makeTrendFromLevel(metrics.bodyWeight), '#c084fc');
+  renderTrendTo('signalsInsulinTrend', makeTrendFromLevel(metrics.insulin), '#c084fc');
+  renderTrendTo('signalsMealCountTrend', makeTrendFromLevel(metrics.mealFrequency), '#c084fc');
+  renderTrendTo('signalsMealSizeTrend', makeTrendFromLevel(metrics.mealSize), '#c084fc');
+  const exp=document.getElementById('signalsExplanationText');
+  if(exp) exp.innerHTML=buildSignalsExplanation(SIGNALS, drives, metrics);
+}
+
+async function copyStudySummary(){
+  const drives=computeDrives(SIGNALS);
+  const metrics=computeMetricsFromDrives(drives,SIGNALS);
+  const sig=feedingSignature(metrics);
+  const text = [
+    'Gut->Brain Signals Lab - Study Summary',
+    'Feeding signature: ' + sig.label + ' (' + sig.resembles + ')',
+    'Primary change: ' + sig.primary,
+    'Hunger vs Satiety: hunger=' + drives.hungerDrive.toFixed(2) + ' satiety=' + drives.satietyDrive.toFixed(2),
+  ] .join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    const status=document.getElementById('copyStudyStatus');
+    if(status){ status.style.display='block'; setTimeout(()=>{status.style.display='none';},1200);} 
+  } catch(e) {
+    window.prompt('Copy Study Summary:', text);
+  }
+}
+
+
+buildLesionButtons();
+
+// Build hour marks
+let marksHtml = '';
+for (let i = 0; i < 25; i++) marksHtml += '<div class="hour-mark"></div>';
+document.getElementById('hourMarks').innerHTML = marksHtml;
+let hoursHtml = '';
+for (let h = 0; h <= 24; h += 4) hoursHtml += `<span>${h.toString().padStart(2,'0')}:00</span>`;
+document.getElementById('timelineHours').innerHTML = hoursHtml;
+
+renderExplore();
+</script>
+
+
+<footer class="app-footer">Created by Herr Prof. Dr. Awesome-Sauce and Copilot 365</footer>
+
+</body>
+</html>
